@@ -45,6 +45,7 @@ from tracim_backend.exceptions import EmailValidationFailed
 from tracim_backend.exceptions import EmptyValueNotAllowed
 from tracim_backend.exceptions import ExternalAuthUserEmailModificationDisallowed
 from tracim_backend.exceptions import ExternalAuthUserPasswordModificationDisallowed
+from tracim_backend.exceptions import ExternalAuthUserUsernameModificationDisallowed
 from tracim_backend.exceptions import GuestUserNotAllowed
 from tracim_backend.exceptions import InvalidUsernameFormat
 from tracim_backend.exceptions import MissingEmailCantResetPassword
@@ -986,6 +987,7 @@ need to be in every workspace you include."
         user: User,
         loggedin_user_password: str,
         username: str,
+        ldap_connector: "Connector" = None,
         do_save: bool = True,
     ) -> User:
         """
@@ -994,16 +996,28 @@ need to be in every workspace you include."
         :param loggedin_user_password: plaintext password of logged user (not
         same as user)
         :param username: new username
+        :param ldap_connector: LDAP connector from current session
         :param do_save: if True, flush database session
         :return:
         """
         if not self._user:
             raise NoUserSetted("Current User should be set in UserApi to use this method")
 
-        if not self._user.validate_password(loggedin_user_password):
+        if not self._user.validate_password(loggedin_user_password, ldap_connector):
             raise WrongUserPassword(
                 "Wrong password for authenticated user {}".format(self._user.user_id)
             )
+
+        if (
+            user.auth_type == AuthType.LDAP
+            and self._config.LDAP_USERNAME_ATTRIBUTE
+            and "username" in self._config.USER__READ_ONLY_FIELDS[AuthType.LDAP]
+        ):
+            raise ExternalAuthUserUsernameModificationDisallowed(
+                f"User {user.external_id} is link with an external authentication "
+                "method, username modification disallowed."
+            )
+
         self.update(user=user, username=username, do_save=do_save)
         return user
 
