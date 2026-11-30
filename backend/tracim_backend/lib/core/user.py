@@ -627,12 +627,18 @@ need to be in every workspace you include."
                 name=name,
                 profile=profile,
                 auth_type=AuthType.LDAP,
+                external_id=login,
                 do_save=True,
                 do_notify=False,
             )
             transaction.commit()
             # INFO - G.M - 2018-11-08 - get new created user
             user = self.get_one_by_login(login)
+
+        # INFO - A.L - 2026-11-30 - Update the external_id if the field is
+        # currently empty
+        elif not user.external_id:
+            user = self.update(user=user, external_id=login)
 
         if user.is_deleted:
             raise UserDoesNotExist("This user has been deleted")
