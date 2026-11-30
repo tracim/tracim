@@ -628,6 +628,10 @@ class ExternalAuthUserPasswordModificationDisallowed(DisabledFeatureForExternalA
     error_code = ErrorCode.EXTERNAL_AUTH_USER_PASSWORD_MODIFICATION_UNALLOWED
 
 
+class ExternalAuthUserUsernameModificationDisallowed(DisabledFeatureForExternalAuth):
+    error_code = ErrorCode.EXTERNAL_AUTH_USER_USERNAME_MODIFICATION_UNALLOWED
+
+
 class DepotCorrupted(TracimException):
     pass
 
