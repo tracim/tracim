@@ -369,10 +369,16 @@ class UserController(Controller):
             current_user=request.current_user, session=request.dbsession, config=app_config  # User
         )
         check_has_write_rights(UserReadOnlyFields.EMAIL, app_config, request)
+
+        ldap_connector = None
+        if request.candidate_user.auth_type == AuthType.LDAP:
+            ldap_connector = get_ldap_connector(request)
+
         user = uapi.set_email(
             request.candidate_user,
             hapic_data.body.loggedin_user_password,
             hapic_data.body.email,
+            ldap_connector=ldap_connector,
             do_save=True,
         )
         return uapi.get_user_with_context(user)

@@ -959,15 +959,21 @@ need to be in every workspace you include."
         return user
 
     def set_email(
-        self, user: User, loggedin_user_password: str, email: str, do_save: bool = True
+        self,
+        user: User,
+        loggedin_user_password: str,
+        email: str,
+        ldap_connector: "Connector" = None,
+        do_save: bool = True,
     ) -> User:
         """
         Set email address of user if loggedin user password is correct
         :param user: User who need email changed
         :param loggedin_user_password: plaintext password of logged user (not
         same as user)
-        :param email:
-        :param do_save:
+        :param email: new email
+        :param ldap_connector: LDAP connector from current session
+        :param do_save: if True, flush database session
         :return:
         """
         if not self._user:
@@ -975,10 +981,21 @@ need to be in every workspace you include."
 
         self._check_email_modification_allowed(user)
 
-        if not self._user.validate_password(loggedin_user_password):
+        if not self._user.validate_password(loggedin_user_password, ldap_connector):
             raise WrongUserPassword(
                 "Wrong password for authenticated user {}".format(self._user.user_id)
             )
+
+        if (
+            user.auth_type == AuthType.LDAP
+            and self._config.LDAP_MAIL_ATTRIBUTE
+            and "email" in self._config.USER__READ_ONLY_FIELDS[AuthType.LDAP]
+        ):
+            raise ExternalAuthUserUsernameModificationDisallowed(
+                f"User {user.external_id} is link with an external authentication "
+                "method, email modification disallowed."
+            )
+
         self.update(user=user, email=email, do_save=do_save)
         return user
 
@@ -1215,6 +1232,7 @@ need to be in every workspace you include."
         if user.auth_type and user.auth_type not in [
             AuthType.INTERNAL,
             AuthType.UNKNOWN,
+            AuthType.LDAP,
             AuthType.SAML,
         ]:
             raise ExternalAuthUserEmailModificationDisallowed(
