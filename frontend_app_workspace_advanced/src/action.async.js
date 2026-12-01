@@ -21,6 +21,11 @@ export const putDefaultRole = (apiUrl, workspace, newDefaultRole) =>
     default_user_role: newDefaultRole
   })
 
+export const putDefaultScreen = (apiUrl, workspace, newDefaultScreen) =>
+  baseFetch('PUT', `${apiUrl}/workspaces/${workspace.workspace_id}`, {
+    default_screen: newDefaultScreen
+  })
+
 export const putAgendaEnabled = (apiUrl, workspace, agendaEnabled) =>
   baseFetch('PUT', `${apiUrl}/workspaces/${workspace.workspace_id}`, {
     agenda_enabled: agendaEnabled

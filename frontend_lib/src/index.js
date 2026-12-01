@@ -79,7 +79,8 @@ import {
   SUBSCRIPTION_TYPE,
   TIMELINE_TYPE,
   USER_CALL_STATE,
-  WORKSPACE_SCREENS
+  WORKSPACE_SCREENS,
+  WORKSPACE_SCREENS_LIST
 } from './constant.js'
 
 import i18n, { getBrowserLang } from './i18n.js'
@@ -378,6 +379,7 @@ export {
   TLM_SUB_TYPE,
   USER_CALL_STATE,
   WORKSPACE_SCREENS,
+  WORKSPACE_SCREENS_LIST,
   AddFileToUploadButton,
   AgendaInfo,
   AppProperty,

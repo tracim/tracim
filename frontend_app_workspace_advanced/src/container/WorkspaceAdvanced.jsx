@@ -36,6 +36,7 @@ import {
   getSubscriptionRequestList,
   putLabel,
   putDefaultRole,
+  putDefaultScreen,
   putDescription,
   putAgendaEnabled,
   putDownloadEnabled,
@@ -369,6 +370,10 @@ export class WorkspaceAdvanced extends React.Component {
     this.setState(prev => ({ content: { ...prev.content, default_user_role: newDefaultRole } }))
   }
 
+  handleChangeNewDefaultScreen = newDefaultScreen => {
+    this.setState(prev => ({ content: { ...prev.content, default_screen: newDefaultScreen } }))
+  }
+
   handleClickValidateNewDefaultRole = async () => {
     const { props, state } = this
     const fetchPutDefaultRole = await handleFetchResult(
@@ -388,6 +393,28 @@ export class WorkspaceAdvanced extends React.Component {
         break
       }
       default: sendGlobalFlashMessage(props.t('Error while saving new default role'))
+    }
+  }
+
+  handleClickValidateNewDefaultScreen = async () => {
+    const { props, state } = this
+    const fetchPutDefaultScreen = await handleFetchResult(
+      await putDefaultScreen(state.config.apiUrl, state.content, state.content.default_screen)
+    )
+
+    switch (fetchPutDefaultScreen.apiResponse.status) {
+      case 200:
+      {
+        sendGlobalFlashMessage(props.t('Save successful'), 'info')
+        this.setState(prev => ({
+          newMember: {
+            ...prev.newMember,
+            screen: state.content.default_screen
+          }
+        }))
+        break
+      }
+      default: sendGlobalFlashMessage(props.t('Error while saving new default screen'))
     }
   }
 
@@ -898,6 +925,7 @@ export class WorkspaceAdvanced extends React.Component {
             codeLanguageList={state.config.system.config.ui__notes__code_sample_languages}
             customColor={state.config.hexcolor}
             defaultRole={state.content.default_user_role}
+            defaultScreen={state.content.default_screen}
             description={state.content.description}
             displayPopupValidateDeleteWorkspace={state.displayPopupValidateDeleteWorkspace}
             isAppAgendaAvailable={state.content.appAgendaAvailable}
@@ -912,9 +940,11 @@ export class WorkspaceAdvanced extends React.Component {
             memberList={state.content.memberList ? state.content.memberList.map(m => m.user) : []}
             textareaId={WORKSPACE_DESCRIPTION_TEXTAREA_ID}
             onChangeNewDefaultRole={this.handleChangeNewDefaultRole}
+            onChangeNewDefaultScreen={this.handleChangeNewDefaultScreen}
             onClickClosePopupDeleteWorkspace={this.handleClickClosePopupDeleteWorkspace}
             onClickDeleteWorkspaceBtn={this.handleClickDeleteWorkspaceBtn}
             onClickValidateNewDefaultRole={this.handleClickValidateNewDefaultRole}
+            onClickValidateNewDefaultScreen={this.handleClickValidateNewDefaultScreen}
             onClickValidateNewDescription={this.handleClickValidateNewDescription}
             onClickValidatePopupDeleteWorkspace={this.handleClickValidateDeleteWorkspace}
           />

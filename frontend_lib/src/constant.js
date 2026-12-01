@@ -409,3 +409,50 @@ export const WORKSPACE_SCREENS = {
   GALLERY: 'gallery',
   NEWS: 'news'
 }
+export const WORKSPACE_SCREENS_LIST = [
+  {
+    id: 0,
+    slug: WORKSPACE_SCREENS.DASHBOARD,
+    faIcon: 'fas fa-tachometer-alt',
+    tradKey: [
+      i18n.t('Dashboard')
+    ],
+    label: 'Dashboard'
+  },
+  {
+    id: 1,
+    slug: WORKSPACE_SCREENS.NEWS,
+    faIcon: 'fas fa-stream',
+    tradKey: [
+      i18n.t('News')
+    ],
+    label: 'News'
+  },
+  {
+    id: 2,
+    slug: WORKSPACE_SCREENS.CONTENTS,
+    faIcon: 'fas fa-th',
+    tradKey: [
+      i18n.t('Contents')
+    ],
+    label: 'Contents'
+  },
+  {
+    id: 3,
+    slug: WORKSPACE_SCREENS.AGENDA,
+    faIcon: 'fas fa-calendar-alt',
+    tradKey: [
+      i18n.t('Agenda')
+    ],
+    label: 'Agenda'
+  },
+  {
+    id: 4,
+    slug: WORKSPACE_SCREENS.GALLERY,
+    faIcon: 'far fa-image',
+    tradKey: [
+      i18n.t('Gallery')
+    ],
+    label: 'Gallery'
+  }
+]
