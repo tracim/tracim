@@ -400,3 +400,11 @@ export const USER_CALL_STATE = {
 }
 
 export const USERNAME_ALLOWED_CHARACTERS_REGEX = /[a-zA-Z0-9\-_]/
+
+export const WORKSPACE_SCREENS = {
+  AGENDA: 'agenda',
+  CONTENTS: 'contents',
+  DASHBOARD: 'dashboard',
+  GALLERY: 'gallery',
+  NEWS: 'news'
+}
