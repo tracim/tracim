@@ -724,6 +724,7 @@ class WorkspaceUpdate(object):
         label: Optional[str] = None,
         description: Optional[str] = None,
         default_user_role: Optional[str] = None,
+        default_screen: Optional[str] = None,
         agenda_enabled: Optional[bool] = None,
         public_upload_enabled: Optional[bool] = None,
         public_download_enabled: Optional[bool] = None,
@@ -737,6 +738,7 @@ class WorkspaceUpdate(object):
         self.default_user_role = None
         if default_user_role:
             self.default_user_role = WorkspaceRoles.get_role_from_slug(default_user_role)
+        self.default_screen = default_screen
         self.publication_enabled = publication_enabled
 
 
