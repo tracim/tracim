@@ -26,6 +26,11 @@ import {
 class WorkspacePage extends React.Component {
   constructor (props) {
     super(props)
+
+    this.state = {
+      previousLocation: ''
+    }
+
     this.updateCurrentWorkspace()
   }
 
@@ -56,6 +61,13 @@ class WorkspacePage extends React.Component {
           ? this.loadCalendarDetail()
           : Promise.resolve()
       calendarPromise.then(() => { props.dispatch(setWorkspaceLoaded()) })
+
+      // INFO - A.L - 2026-12-01 - The redirection must occurs on the root level, not on a sub-directory.
+      if (props.history.location.pathname === `/ui/workspaces/${responseWorkspaceDetail.json.workspace_id}`) {
+        props.history.replace(
+          PAGE.WORKSPACE.HOME_REDIRECT(responseWorkspaceDetail.json.workspace_id, responseWorkspaceDetail.json.default_screen)
+        )
+      }
     } else {
       switch (responseUserRoleList.apiResponse.status) {
         case 200: break
@@ -89,15 +101,21 @@ class WorkspacePage extends React.Component {
   }
 
   componentDidUpdate (prevProps) {
-    const { props } = this
+    const { props, state } = this
     const newWorkspaceId = Number(props.workspaceId)
     const oldWorkspaceId = Number(prevProps.workspaceId)
+    const currentLocation = props.history.location.pathname
     if (
       newWorkspaceId !== oldWorkspaceId ||
       prevProps.appList.length !== props.appList.length ||
-      prevProps.contentType.length !== props.contentType.length
+      prevProps.contentType.length !== props.contentType.length ||
+      state.previousLocation !== currentLocation
     ) {
-      this.updateCurrentWorkspace()
+      this.setState(
+        { previousLocation: currentLocation },
+        () => {
+          this.updateCurrentWorkspace()
+        })
     }
   }
 
