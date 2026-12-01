@@ -13,6 +13,7 @@ export const PAGE = {
   WORKSPACE: {
     ADVANCED_DASHBOARD: (idws = ':idws') => `/ui/workspaces/${idws}/advanced_dashboard`,
     ROOT: '/ui/workspaces',
+    HOME: (idws = ':idws') => `/ui/workspaces/${idws}`,
     DASHBOARD: (idws = ':idws') => `/ui/workspaces/${idws}/dashboard`,
     NEW: (idws, type) => `/ui/workspaces/${idws}/contents/${type}/new`,
     AGENDA: (idws = ':idws') => `/ui/workspaces/${idws}/agenda`,

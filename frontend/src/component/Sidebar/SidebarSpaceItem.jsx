@@ -141,7 +141,7 @@ class SidebarSpaceItem extends React.Component {
         ref={props.connectDropTarget}
         onMouseEnter={this.handleMouseEnterItem}
         onMouseLeave={this.handleMouseLeaveItem}
-        to={PAGE.WORKSPACE.DASHBOARD(props.spaceId)}
+        to={PAGE.WORKSPACE.HOME(props.spaceId)}
         onClick={this.handleClickSpace}
       >
         {// INFO - GB - 2020-10-14 - The  (level - 1) * 20 + 10 calculation is to have the sequence (10, 30, 50, 70, ...)
