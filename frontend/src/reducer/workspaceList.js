@@ -16,6 +16,7 @@ export const serializeWorkspaceListProps = {
   access_type: 'accessType',
   agenda_enabled: 'agendaEnabled',
   default_user_role: 'defaultRole',
+  default_screen: 'defaultScreen',
   description: 'description',
   public_download_enabled: 'downloadEnabled',
   workspace_id: 'id',
