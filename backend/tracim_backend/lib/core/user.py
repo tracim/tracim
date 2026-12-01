@@ -622,6 +622,11 @@ need to be in every workspace you include."
             if self._config.LDAP_USERNAME_ATTRIBUTE:
                 username = ldap_data[self._config.LDAP_USERNAME_ATTRIBUTE][0]
             # INFO - G.M - 2018-11-08 - Create new user from ldap credentials
+            # TODO - A.L - 2026-12-01 - The external_id will currently used the
+            # value from the login form, but it can differ from the real LDAP
+            # login (since it is possible to find an account from both username
+            # and email). It will be necessary to use the correct value in the
+            # future.
             user = self.create_user(
                 email=mail,
                 username=username,
@@ -992,8 +997,8 @@ need to be in every workspace you include."
             and "email" in self._config.USER__READ_ONLY_FIELDS[AuthType.LDAP]
         ):
             raise ExternalAuthUserUsernameModificationDisallowed(
-                f"User {user.external_id} is link with an external authentication "
-                "method, email modification disallowed."
+                f"User {user.user_id} [external id: {user.external_id}] is link "
+                "with an external authentication method, email modification disallowed."
             )
 
         self.update(user=user, email=email, do_save=do_save)
@@ -1031,8 +1036,8 @@ need to be in every workspace you include."
             and "username" in self._config.USER__READ_ONLY_FIELDS[AuthType.LDAP]
         ):
             raise ExternalAuthUserUsernameModificationDisallowed(
-                f"User {user.external_id} is link with an external authentication "
-                "method, username modification disallowed."
+                f"User {user.user_id} [external id: {user.external_id}] is link "
+                "with an external authentication method, username modification disallowed."
             )
 
         self.update(user=user, username=username, do_save=do_save)
