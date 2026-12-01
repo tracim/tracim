@@ -38,6 +38,7 @@ from tracim_backend.app_models.validator import user_timezone_validator
 from tracim_backend.app_models.validator import user_username_validator
 from tracim_backend.app_models.validator import workspace_access_type_validator
 from tracim_backend.app_models.validator import workspace_label_length_validator
+from tracim_backend.app_models.validator import workspace_screen_validator
 from tracim_backend.app_models.validator import workspace_subscription_state_validator
 from tracim_backend.lib.translate.translator import AUTODETECT_LANG
 from tracim_backend.lib.utils.utils import DATETIME_FORMAT
@@ -111,6 +112,7 @@ from tracim_backend.models.data import ContentSortOrder
 from tracim_backend.models.data import EmailNotificationType
 from tracim_backend.models.data import ToDoDispatcherType
 from tracim_backend.models.data import WorkspaceAccessType
+from tracim_backend.models.data import WorkspaceScreens
 from tracim_backend.models.event import EntityType
 from tracim_backend.models.event import EventTypeDatabaseParameters
 from tracim_backend.models.event import OperationType
@@ -1566,6 +1568,16 @@ class WorkspaceModifySchema(marshmallow.Schema):
         allow_none=True,
         dump_default=None,
     )
+    default_screen = StrippedString(
+        metadata={
+            "example": WorkspaceScreens.DASHBOARD.value,
+            "description": "default screen show when opening workspace",
+        },
+        validate=workspace_screen_validator,
+        required=False,
+        allow_none=True,
+        dump_default=None,
+    )
     publication_enabled = marshmallow.fields.Bool(
         required=False,
         metadata={
@@ -1698,6 +1710,14 @@ class WorkspaceWithoutDescriptionSchema(WorkspaceDigestSchema):
         metadata={
             "example": WorkspaceRoles.READER.slug,
             "description": "default role for new users in this workspace",
+        },
+    )
+    default_screen = StrippedString(
+        validate=workspace_screen_validator,
+        required=True,
+        metadata={
+            "example": WorkspaceScreens.DASHBOARD.value,
+            "description": "default screen used when opening workspace",
         },
     )
     created = marshmallow.fields.DateTime(

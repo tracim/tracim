@@ -24,6 +24,7 @@ from tracim_backend.models.data import EmailNotificationType
 from tracim_backend.models.data import UserWorkspaceConfig
 from tracim_backend.models.data import Workspace
 from tracim_backend.models.data import WorkspaceAccessType
+from tracim_backend.models.data import WorkspaceScreens
 from tracim_backend.models.roles import WorkspaceRoles
 from tracim_backend.models.tracim_session import TracimSession
 
@@ -120,6 +121,7 @@ class WorkspaceApi(object):
         public_upload_enabled: bool = True,
         access_type: WorkspaceAccessType = WorkspaceAccessType.CONFIDENTIAL,
         default_user_role: WorkspaceRoles = WorkspaceRoles.READER,
+        default_screen: WorkspaceScreens = WorkspaceScreens.DASHBOARD,
         publication_enabled: bool = True,
         parent: Workspace = None,
         save_now: bool = False,
@@ -143,6 +145,7 @@ class WorkspaceApi(object):
         workspace.owner = self._user
         workspace.access_type = access_type
         workspace.default_user_role = default_user_role
+        workspace.default_screen = default_screen
         workspace.parent = parent
         workspace.publication_enabled = publication_enabled
         # By default, we force the current user to be the workspace manager
@@ -201,6 +204,7 @@ class WorkspaceApi(object):
         public_upload_enabled: typing.Optional[bool] = None,
         public_download_enabled: typing.Optional[bool] = None,
         default_user_role: typing.Optional[WorkspaceRoles] = None,
+        default_screen: typing.Optional[WorkspaceScreens] = None,
         publication_enabled: typing.Optional[bool] = None,
     ) -> Workspace:
         """
@@ -225,6 +229,8 @@ class WorkspaceApi(object):
             workspace.public_download_enabled = public_download_enabled
         if default_user_role:
             workspace.default_user_role = default_user_role
+        if default_screen:
+            workspace.default_screen = default_screen
         if publication_enabled is not None:
             workspace.publication_enabled = publication_enabled
         workspace.updated = datetime.utcnow()

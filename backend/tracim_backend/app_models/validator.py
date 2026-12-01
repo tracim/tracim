@@ -23,6 +23,7 @@ from tracim_backend.models.data import ContentRevisionRO
 from tracim_backend.models.data import UserWorkspaceConfig
 from tracim_backend.models.data import Workspace
 from tracim_backend.models.data import WorkspaceAccessType
+from tracim_backend.models.data import WorkspaceScreens
 from tracim_backend.models.data import WorkspaceSubscriptionState
 from tracim_backend.models.reaction import Reaction
 from tracim_backend.models.tag import Tag
@@ -95,6 +96,7 @@ regex_string_as_list_of_string = Regexp(regex=(re.compile("^([^,]+(,[^,]+)*)?$")
 not_empty_string_validator = Length(min=1)
 action_description_validator = OneOf(ActionDescription.allowed_values())
 workspace_access_type_validator = OneOf([access_type.value for access_type in WorkspaceAccessType])
+workspace_screen_validator = OneOf([screen.value for screen in WorkspaceScreens])
 workspace_subscription_state_validator = OneOf(
     [subscription_state.value for subscription_state in WorkspaceSubscriptionState]
 )

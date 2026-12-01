@@ -1112,6 +1112,11 @@ class WorkspaceInContext(object):
         return self.workspace.default_user_role.slug
 
     @property
+    def default_screen(self) -> str:
+        """default screen of the workspace"""
+        return self.workspace.default_screen.value
+
+    @property
     def id(self) -> int:
         """
         alias of workspace_id
