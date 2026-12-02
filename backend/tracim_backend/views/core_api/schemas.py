@@ -1619,6 +1619,16 @@ class WorkspaceCreationSchema(marshmallow.Schema):
         validate=user_role_validator,
         required=True,
     )
+    default_screen = StrippedString(
+        metadata={
+            "example": WorkspaceScreens.DASHBOARD.value,
+            "description": "default screen show when opening workspace",
+        },
+        validate=workspace_screen_validator,
+        required=False,
+        allow_none=True,
+        dump_default=None,
+    )
     public_upload_enabled = marshmallow.fields.Bool(
         required=False,
         metadata={

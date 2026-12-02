@@ -758,6 +758,7 @@ class WorkspaceCreate(object):
         public_download_enabled: bool = True,
         parent_id: Optional[int] = None,
         publication_enabled: Optional[bool] = None,
+        default_screen: Optional[str] = None,
     ) -> None:
         self.label = label
         self.description = description
@@ -766,6 +767,7 @@ class WorkspaceCreate(object):
         self.public_download_enabled = public_download_enabled
         self.access_type = WorkspaceAccessType(access_type)
         self.default_user_role = WorkspaceRoles.get_role_from_slug(default_user_role)
+        self.default_screen = default_screen
         self.parent_id = parent_id
         self.publication_enabled = publication_enabled
 
