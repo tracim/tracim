@@ -16,7 +16,9 @@ import {
   sortListBy,
   SPACE_TYPE,
   SPACE_TYPE_LIST,
-  TracimComponent
+  TracimComponent,
+  WORKSPACE_SCREENS,
+  WORKSPACE_SCREENS_LIST
 } from 'tracim_frontend_lib'
 import {
   getAllowedSpaceTypes,
@@ -25,6 +27,12 @@ import {
 } from '../action.async.js'
 import i18n from '../i18n.js'
 import { debug } from '../debug.js'
+
+const STEPS = {
+  NAME: 0,
+  ROLE: 1,
+  SCREEN: 2
+}
 
 export class PopupCreateWorkspace extends React.Component {
   constructor (props) {
@@ -36,9 +44,10 @@ export class PopupCreateWorkspace extends React.Component {
       appName: 'workspace',
       allowedTypes: [],
       config: param.config,
-      isFirstStep: true,
+      currentStep: STEPS.NAME,
       loggedUser: param.loggedUser,
       newDefaultRole: '',
+      newDefaultScreen: WORKSPACE_SCREENS.DASHBOARD,
       newParentSpace: {
         value: props.t('None'),
         label: props.t('None'),
@@ -80,6 +89,8 @@ export class PopupCreateWorkspace extends React.Component {
 
   handleChangeNewDefaultRole = newRole => this.setState({ newDefaultRole: newRole })
 
+  handleChangeNewDefaultScreen = newScreen => this.setState({ newDefaultScreen: newScreen })
+
   handleChangeSpacesType = newType => this.setState({ newType: newType })
 
   handleChangeParentSpace = newParentSpace => this.setState({
@@ -87,42 +98,64 @@ export class PopupCreateWorkspace extends React.Component {
     showWarningMessage: newParentSpace.parentId !== null
   })
 
-  handleClickNextOrBack = async () => {
+  handleClickBack = async () => {
+    const { state } = this
+
+    switch (state.currentStep) {
+      case STEPS.ROLE:
+        this.setState({ currentStep: STEPS.NAME })
+        break
+      case STEPS.SCREEN:
+        this.setState({ currentStep: STEPS.ROLE })
+        await this.fetchSpaces()
+        break
+    }
+  }
+
+  handleClickNext = async () => {
+    const { state } = this
+
+    switch (state.currentStep) {
+      case STEPS.NAME:
+        this.setState({ currentStep: STEPS.ROLE })
+        await this.fetchSpaces()
+        break
+      case STEPS.ROLE:
+        this.setState({ currentStep: STEPS.SCREEN })
+        break
+    }
+  }
+
+  fetchSpaces = async () => {
     const { props, state } = this
 
-    if (state.isFirstStep) {
-      const fetchGetUserSpaces = await handleFetchResult(await getUserSpaces(state.config.apiUrl, state.loggedUser.userId))
+    const fetchGetUserSpaces = await handleFetchResult(await getUserSpaces(state.config.apiUrl, state.loggedUser.userId))
 
-      switch (fetchGetUserSpaces.apiResponse.status) {
-        case 200: {
-          const spaceList = [{ value: props.t('None'), label: props.t('None'), parentId: null, spaceId: null }] // INFO - GB - 2020-10-07 - Root
+    if (fetchGetUserSpaces.apiResponse.status === 200) {
+      const spaceList = [{ value: props.t('None'), label: props.t('None'), parentId: null, spaceId: null }] // INFO - GB - 2020-10-07 - Root
 
-          const addSpacesToList = (level, initialList) => {
-            initialList.forEach(space => {
-              const spaceType = SPACE_TYPE_LIST.find(type => type.slug === space.access_type)
-              const spaceLabel = (
-                <span title={space.label}>
-                  {'-'.repeat(level)} <i className={`fa-fw ${spaceType.faIcon}`} /> {space.label}
-                </span>
-              )
-              spaceList.push({ value: space.label, label: spaceLabel, parentId: space.parent_id, spaceId: space.workspace_id })
-              if (space.children.length !== 0) addSpacesToList(level + 1, space.children)
-            })
-          }
-
-          addSpacesToList(0, createSpaceTree(sortListBy(
-            fetchGetUserSpaces.body,
-            SORT_BY.LABEL,
-            SORT_ORDER.ASCENDING,
-            state.loggedUser.lang
-          )))
-
-          this.setState({ parentOptions: spaceList, newParentSpace: spaceList[0], isFirstStep: false })
-          break
-        }
-        default: sendGlobalFlashMessage(props.t('Error while getting user spaces')); break
+      const addSpacesToList = (level, initialList) => {
+        initialList.forEach(space => {
+          const spaceType = SPACE_TYPE_LIST.find(type => type.slug === space.access_type)
+          const spaceLabel = (
+            <span title={space.label}>
+              {'-'.repeat(level)} <i className={`fa-fw ${spaceType.faIcon}`} /> {space.label}
+            </span>
+          )
+          spaceList.push({ value: space.label, label: spaceLabel, parentId: space.parent_id, spaceId: space.workspace_id })
+          if (space.children.length !== 0) addSpacesToList(level + 1, space.children)
+        })
       }
-    } else this.setState({ isFirstStep: true })
+
+      addSpacesToList(0, createSpaceTree(sortListBy(
+        fetchGetUserSpaces.body,
+        SORT_BY.LABEL,
+        SORT_ORDER.ASCENDING,
+        state.loggedUser.lang
+      )))
+
+      this.setState({ parentOptions: spaceList, newParentSpace: spaceList[0] })
+    }
   }
 
   handleClose = () => GLOBAL_dispatchEvent({
@@ -138,6 +171,7 @@ export class PopupCreateWorkspace extends React.Component {
     const fetchPostSpace = await handleFetchResult(await postSpace(
       state.config.apiUrl,
       state.newDefaultRole,
+      state.newDefaultScreen,
       state.newParentSpace.spaceId,
       state.newName,
       state.newType
@@ -145,7 +179,7 @@ export class PopupCreateWorkspace extends React.Component {
 
     switch (fetchPostSpace.apiResponse.status) {
       case 200:
-        props.data.config.history.push(props.data.config.PAGE.WORKSPACE.DASHBOARD(fetchPostSpace.body.workspace_id))
+        props.data.config.history.push(props.data.config.PAGE.WORKSPACE.HOME(fetchPostSpace.body.workspace_id))
         this.handleClose()
         break
 
@@ -192,109 +226,155 @@ export class PopupCreateWorkspace extends React.Component {
         label={props.t('New space')}
       >
         <div className='newSpace__menu'>
-          {state.isFirstStep
-            ? (
-              <>
-                <div className='newSpace__label'> {props.t("Space's name:")} </div>
-                <input
-                  type='text'
-                  className='newSpace__input'
-                  placeholder={props.t("Space's name")}
-                  value={state.newName}
-                  onChange={this.handleChangeNewName}
-                  onKeyDown={this.handleInputKeyDown}
-                  autoFocus
-                />
+          {state.currentStep === STEPS.NAME && (
+            <>
+              <div className='newSpace__label'> {props.t("Space's name:")} </div>
+              <input
+                type='text'
+                className='newSpace__input'
+                placeholder={props.t("Space's name")}
+                value={state.newName}
+                onChange={this.handleChangeNewName}
+                onKeyDown={this.handleInputKeyDown}
+                autoFocus
+              />
 
-                {state.allowedTypes.length > 1 && (
-                  <>
-                    <div className='newSpace__label'> {props.t("Space's type:")} </div>
-                    <SingleChoiceList
-                      list={state.allowedTypes}
-                      onChange={this.handleChangeSpacesType}
-                      currentValue={state.newType}
-                    />
-                  </>
-                )}
-
-                <div className='newSpace__button'>
-                  <button
-                    className={buttonStyleCallToAction}
-                    disabled={!state.newName || !state.newType}
-                    onClick={this.handleClickNextOrBack}
-                    title={props.t('Next')}
-                    type='button'
-                  >
-                    {props.t('Next')} <i className='fas fa-arrow-right newSpace__icon__right' />
-                  </button>
-                </div>
-              </>
-            )
-            : (
-              <>
-                {areParentSpacesVisible && (
-                  <div>
-                    <div className='newSpace__label'> {props.t('Parent space:')} </div>
-                    <Select
-                      className='newSpace__input'
-                      isSearchable
-                      onChange={this.handleChangeParentSpace}
-                      options={state.parentOptions}
-                      defaultValue={state.newParentSpace}
-                    />
-                    {state.showWarningMessage && (
-                      <div className='newSpace__warningMessage'>
-                        <i className='fas fa-exclamation-triangle slowblink newSpace__icon__left' style={{ color: state.config.hexcolor }} />
-                        {props.t('Be careful, we do not recommend creating more than two levels of spaces because it makes the information much less accessible.')}
-                      </div>
-                    )}
-                  </div>
-                )}
-                <div className='newSpace__label'>
-                  {props.t('Default role:')}
-                  <button
-                    type='button'
-                    className='btn transparentButton newSpace__label__info'
-                    id='popoverDefaultRoleInfo'
-                  >
-                    <i className='fas fa-fw fa-question-circle' />
-                  </button>
-
-                  <Popover
-                    targetId='popoverDefaultRoleInfo'
-                    popoverBody={props.t('This is the role that members will have by default when they join your space (for open and on request spaces only).')}
+              {state.allowedTypes.length > 1 && (
+                <>
+                  <div className='newSpace__label'> {props.t("Space's type:")} </div>
+                  <SingleChoiceList
+                    list={state.allowedTypes}
+                    onChange={this.handleChangeSpacesType}
+                    currentValue={state.newType}
                   />
-                </div>
+                </>
+              )}
 
-                <SingleChoiceList
-                  list={ROLE_LIST}
-                  onChange={this.handleChangeNewDefaultRole}
-                  currentValue={state.newDefaultRole}
+              <div className='newSpace__button'>
+                <button
+                  className={buttonStyleCallToAction}
+                  disabled={!state.newName || !state.newType}
+                  onClick={this.handleClickNext}
+                  title={props.t('Next')}
+                  type='button'
+                >
+                  {props.t('Next')} <i className='fas fa-arrow-right newSpace__icon__right' />
+                </button>
+              </div>
+            </>
+          )}
+          {state.currentStep === STEPS.ROLE && (
+            <>
+              {areParentSpacesVisible && (
+                <div>
+                  <div className='newSpace__label'> {props.t('Parent space:')} </div>
+                  <Select
+                    className='newSpace__input'
+                    isSearchable
+                    onChange={this.handleChangeParentSpace}
+                    options={state.parentOptions}
+                    value={state.newParentSpace}
+                  />
+                  {state.showWarningMessage && (
+                    <div className='newSpace__warningMessage'>
+                      <i className='fas fa-exclamation-triangle slowblink newSpace__icon__left' style={{ color: state.config.hexcolor }} />
+                      {props.t('Be careful, we do not recommend creating more than two levels of spaces because it makes the information much less accessible.')}
+                    </div>
+                  )}
+                </div>
+              )}
+              <div className='newSpace__label'>
+                {props.t('Default role:')}
+                <button
+                  type='button'
+                  className='btn transparentButton newSpace__label__info'
+                  id='popoverDefaultRoleInfo'
+                >
+                  <i className='fas fa-fw fa-question-circle' />
+                </button>
+
+                <Popover
+                  targetId='popoverDefaultRoleInfo'
+                  popoverBody={props.t('This is the role that members will have by default when they join your space (for open and on request spaces only).')}
                 />
+              </div>
 
-                <div className='newSpace__button'>
-                  <button
-                    className='btn primaryColorBgHover newSpace__button__back'
-                    disabled={!state.newName || state.newName.length === 0 || !state.newType || state.newType.length === 0}
-                    onClick={this.handleClickNextOrBack}
-                    title={props.t('Back')}
-                    type='button'
-                  >
-                    <i className='fas fa-arrow-left newSpace__icon__left' /> {props.t('Back')}
-                  </button>
+              <SingleChoiceList
+                list={ROLE_LIST}
+                onChange={this.handleChangeNewDefaultRole}
+                currentValue={state.newDefaultRole}
+              />
 
-                  <button
-                    className={buttonStyleCallToAction}
-                    disabled={!state.newDefaultRole}
-                    onClick={this.handleValidate}
-                    title={props.t('Create')}
-                    type='button'
-                  >
-                    {props.t('Create')} <i className='fas fa-check newSpace__icon__right' />
-                  </button>
-                </div>
-              </>
-            )}
+              <div className='newSpace__button'>
+                <button
+                  className='btn primaryColorBgHover newSpace__button__back'
+                  disabled={!state.newName || state.newName.length === 0 || !state.newType || state.newType.length === 0}
+                  onClick={this.handleClickBack}
+                  title={props.t('Back')}
+                  type='button'
+                >
+                  <i className='fas fa-arrow-left newSpace__icon__left' /> {props.t('Back')}
+                </button>
+
+                <button
+                  className={buttonStyleCallToAction}
+                  disabled={!state.newName || !state.newType}
+                  onClick={this.handleClickNext}
+                  title={props.t('Next')}
+                  type='button'
+                >
+                  {props.t('Next')} <i className='fas fa-arrow-right newSpace__icon__right' />
+                </button>
+              </div>
+            </>
+          )}
+          {state.currentStep === STEPS.SCREEN && (
+            <>
+              <div className='newSpace__label'>
+                {props.t('Default screen:')}
+                <button
+                  type='button'
+                  className='btn transparentButton newSpace__label__info'
+                  id='popoverDefaultScreenInfo'
+                >
+                  <i className='fas fa-fw fa-question-circle' />
+                </button>
+
+                <Popover
+                  targetId='popoverDefaultScreenInfo'
+                  popoverBody={props.t('This is the screen that shown by default when the space is opened.')}
+                />
+              </div>
+
+              <SingleChoiceList
+                list={WORKSPACE_SCREENS_LIST}
+                onChange={this.handleChangeNewDefaultScreen}
+                currentValue={state.newDefaultScreen}
+              />
+
+              <div className='newSpace__button'>
+                <button
+                  className='btn primaryColorBgHover newSpace__button__back'
+                  disabled={!state.newName || state.newName.length === 0 || !state.newType || state.newType.length === 0}
+                  onClick={this.handleClickBack}
+                  title={props.t('Back')}
+                  type='button'
+                >
+                  <i className='fas fa-arrow-left newSpace__icon__left' /> {props.t('Back')}
+                </button>
+
+                <button
+                  className={buttonStyleCallToAction}
+                  disabled={!state.newDefaultScreen}
+                  onClick={this.handleValidate}
+                  title={props.t('Create')}
+                  type='button'
+                >
+                  {props.t('Create')} <i className='fas fa-check newSpace__icon__right' />
+                </button>
+              </div>
+            </>
+          )}
         </div>
       </CardPopup>
     )
