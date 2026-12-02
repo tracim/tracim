@@ -67,7 +67,7 @@ export const SpaceAdvancedConfiguration = (props) => {
 
           <div className='workspace_advanced__defaultRole formBlock'>
             <div className='formBlock__title'>
-              {props.t('Default screen:')}
+              {props.t('Home screen:')}
               <button
                 type='button'
                 className='btn transparentButton workspace_advanced__defaultRole__info'
@@ -78,7 +78,7 @@ export const SpaceAdvancedConfiguration = (props) => {
 
               <Popover
                 targetId='popoverDefaultScreenInfo'
-                popoverBody={props.t('This is the screen that shown by default when the space is opened.')}
+                popoverBody={props.t('This is the screen shown when the space is opened.')}
               />
             </div>
 

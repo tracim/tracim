@@ -29,9 +29,10 @@ import i18n from '../i18n.js'
 import { debug } from '../debug.js'
 
 const STEPS = {
-  NAME: 0,
-  ROLE: 1,
-  SCREEN: 2
+  SET_NAME: 0,
+  SET_PARENT: 1,
+  SET_ROLE: 2,
+  SET_SCREEN: 3
 }
 
 export class PopupCreateWorkspace extends React.Component {
@@ -44,7 +45,7 @@ export class PopupCreateWorkspace extends React.Component {
       appName: 'workspace',
       allowedTypes: [],
       config: param.config,
-      currentStep: STEPS.NAME,
+      currentStep: STEPS.SET_NAME,
       loggedUser: param.loggedUser,
       newDefaultRole: '',
       newDefaultScreen: WORKSPACE_SCREENS.DASHBOARD,
@@ -101,13 +102,18 @@ export class PopupCreateWorkspace extends React.Component {
   handleClickBack = async () => {
     const { state } = this
 
+    const areParentSpacesVisible = state.config.system.config.ui__spaces__creation__parent_space_choice__visible
+
     switch (state.currentStep) {
-      case STEPS.ROLE:
-        this.setState({ currentStep: STEPS.NAME })
+      case STEPS.SET_PARENT:
+        this.setState({ currentStep: STEPS.SET_NAME })
         break
-      case STEPS.SCREEN:
-        this.setState({ currentStep: STEPS.ROLE })
+      case STEPS.SET_ROLE:
+        this.setState({ currentStep: areParentSpacesVisible ? STEPS.SET_PARENT : STEPS.SET_NAME })
         await this.fetchSpaces()
+        break
+      case STEPS.SET_SCREEN:
+        this.setState({ currentStep: STEPS.SET_ROLE })
         break
     }
   }
@@ -115,13 +121,18 @@ export class PopupCreateWorkspace extends React.Component {
   handleClickNext = async () => {
     const { state } = this
 
+    const areParentSpacesVisible = state.config.system.config.ui__spaces__creation__parent_space_choice__visible
+
     switch (state.currentStep) {
-      case STEPS.NAME:
-        this.setState({ currentStep: STEPS.ROLE })
+      case STEPS.SET_NAME:
+        this.setState({ currentStep: areParentSpacesVisible ? STEPS.SET_PARENT : STEPS.SET_ROLE })
         await this.fetchSpaces()
         break
-      case STEPS.ROLE:
-        this.setState({ currentStep: STEPS.SCREEN })
+      case STEPS.SET_PARENT:
+        this.setState({ currentStep: STEPS.SET_ROLE })
+        break
+      case STEPS.SET_ROLE:
+        this.setState({ currentStep: STEPS.SET_SCREEN })
         break
     }
   }
@@ -226,7 +237,7 @@ export class PopupCreateWorkspace extends React.Component {
         label={props.t('New space')}
       >
         <div className='newSpace__menu'>
-          {state.currentStep === STEPS.NAME && (
+          {state.currentStep === STEPS.SET_NAME && (
             <>
               <div className='newSpace__label'> {props.t("Space's name:")} </div>
               <input
@@ -263,26 +274,50 @@ export class PopupCreateWorkspace extends React.Component {
               </div>
             </>
           )}
-          {state.currentStep === STEPS.ROLE && (
+          {state.currentStep === STEPS.SET_PARENT && areParentSpacesVisible && (
             <>
-              {areParentSpacesVisible && (
-                <div>
-                  <div className='newSpace__label'> {props.t('Parent space:')} </div>
-                  <Select
-                    className='newSpace__input'
-                    isSearchable
-                    onChange={this.handleChangeParentSpace}
-                    options={state.parentOptions}
-                    value={state.newParentSpace}
-                  />
-                  {state.showWarningMessage && (
-                    <div className='newSpace__warningMessage'>
-                      <i className='fas fa-exclamation-triangle slowblink newSpace__icon__left' style={{ color: state.config.hexcolor }} />
-                      {props.t('Be careful, we do not recommend creating more than two levels of spaces because it makes the information much less accessible.')}
-                    </div>
-                  )}
-                </div>
-              )}
+              <div>
+                <div className='newSpace__label'> {props.t('Parent space:')} </div>
+                <Select
+                  className='newSpace__input'
+                  isSearchable
+                  onChange={this.handleChangeParentSpace}
+                  options={state.parentOptions}
+                  value={state.newParentSpace}
+                />
+                {state.showWarningMessage && (
+                  <div className='newSpace__warningMessage'>
+                    <i className='fas fa-exclamation-triangle slowblink newSpace__icon__left' style={{ color: state.config.hexcolor }} />
+                    {props.t('Be careful, we do not recommend creating more than two levels of spaces because it makes the information much less accessible.')}
+                  </div>
+                )}
+              </div>
+
+              <div className='newSpace__button'>
+                <button
+                  className='btn primaryColorBgHover newSpace__button__back'
+                  disabled={!state.newName || state.newName.length === 0 || !state.newType || state.newType.length === 0}
+                  onClick={this.handleClickBack}
+                  title={props.t('Back')}
+                  type='button'
+                >
+                  <i className='fas fa-arrow-left newSpace__icon__left' /> {props.t('Back')}
+                </button>
+
+                <button
+                  className={buttonStyleCallToAction}
+                  disabled={!state.newName || !state.newType}
+                  onClick={this.handleClickNext}
+                  title={props.t('Next')}
+                  type='button'
+                >
+                  {props.t('Next')} <i className='fas fa-arrow-right newSpace__icon__right' />
+                </button>
+              </div>
+            </>
+          )}
+          {state.currentStep === STEPS.SET_ROLE && (
+            <>
               <div className='newSpace__label'>
                 {props.t('Default role:')}
                 <button
@@ -328,10 +363,10 @@ export class PopupCreateWorkspace extends React.Component {
               </div>
             </>
           )}
-          {state.currentStep === STEPS.SCREEN && (
+          {state.currentStep === STEPS.SET_SCREEN && (
             <>
               <div className='newSpace__label'>
-                {props.t('Default screen:')}
+                {props.t('Home screen:')}
                 <button
                   type='button'
                   className='btn transparentButton newSpace__label__info'
@@ -342,7 +377,7 @@ export class PopupCreateWorkspace extends React.Component {
 
                 <Popover
                   targetId='popoverDefaultScreenInfo'
-                  popoverBody={props.t('This is the screen that shown by default when the space is opened.')}
+                  popoverBody={props.t('This is the screen shown when the space is opened.')}
                 />
               </div>
 
