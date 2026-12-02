@@ -8,7 +8,6 @@ from tracim_backend.exceptions import AuthenticationFailed
 from tracim_backend.exceptions import CannotUseBothIncludeAndExcludeWorkspaceUsers
 from tracim_backend.exceptions import EmailValidationFailed
 from tracim_backend.exceptions import EmptyValueNotAllowed
-from tracim_backend.exceptions import ExternalAuthUserEmailModificationDisallowed
 from tracim_backend.exceptions import ExternalAuthUserPasswordModificationDisallowed
 from tracim_backend.exceptions import InvalidUsernameFormat
 from tracim_backend.exceptions import ReservedUsernameError
@@ -17,6 +16,7 @@ from tracim_backend.exceptions import TracimValidationFailed
 from tracim_backend.exceptions import UserAuthTypeDisabled
 from tracim_backend.exceptions import UserDoesNotExist
 from tracim_backend.exceptions import UsernameAlreadyExists
+from tracim_backend.exceptions import WrongUserPassword
 from tracim_backend.lib.core.user import UserApi
 from tracim_backend.models.auth import AuthType
 from tracim_backend.models.auth import Profile
@@ -1295,7 +1295,7 @@ class TestFakeLDAPUserApi(object):
             )
 
     @pytest.mark.ldap
-    def test_unit_update__err__external_auth_ldap_set_email(self, session, app_config):
+    def test_unit_update__ok__external_auth_ldap_set_email(self, session, app_config):
         api = UserApi(current_user=None, session=session, config=app_config)
         u = api.create_user(
             email="bob@bob",
@@ -1307,20 +1307,19 @@ class TestFakeLDAPUserApi(object):
             do_save=True,
             do_notify=False,
         )
-        with pytest.raises(ExternalAuthUserEmailModificationDisallowed):
-            api.update(
-                email="bob@bob1",
-                user=u,
-                name="bobi",
-                password=None,
-                auth_type=AuthType.LDAP,
-                timezone="-1",
-                lang="fr",
-                do_save=True,
-            )
+        api.update(
+            email="bob@bob1",
+            user=u,
+            name="bobi",
+            password=None,
+            auth_type=AuthType.LDAP,
+            timezone="-1",
+            lang="fr",
+            do_save=True,
+        )
 
     @pytest.mark.ldap
-    def test_unit__check_email_modification_allowed__err_external_auth_ldap(
+    def test_unit__check_email_modification_allowed__ok_external_auth_ldap(
         self, session, app_config
     ):
         api = UserApi(current_user=None, session=session, config=app_config)
@@ -1334,8 +1333,7 @@ class TestFakeLDAPUserApi(object):
             do_save=True,
             do_notify=False,
         )
-        with pytest.raises(ExternalAuthUserEmailModificationDisallowed):
-            api._check_email_modification_allowed(u)
+        api._check_email_modification_allowed(u)
 
     @pytest.mark.ldap
     def test_unit__check_password_modification_allowed__err_external_auth_ldap(
@@ -1386,7 +1384,7 @@ class TestFakeLDAPUserApi(object):
             do_notify=False,
         )
         api._user = u
-        with pytest.raises(ExternalAuthUserEmailModificationDisallowed):
+        with pytest.raises(WrongUserPassword):
             api.set_email(u, "pass", "bob@bobi")
 
     @pytest.mark.parametrize(
