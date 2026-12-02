@@ -38,7 +38,6 @@ from tracim_backend.app_models.validator import user_timezone_validator
 from tracim_backend.app_models.validator import user_username_validator
 from tracim_backend.app_models.validator import workspace_access_type_validator
 from tracim_backend.app_models.validator import workspace_label_length_validator
-from tracim_backend.app_models.validator import workspace_screen_validator
 from tracim_backend.app_models.validator import workspace_subscription_state_validator
 from tracim_backend.lib.translate.translator import AUTODETECT_LANG
 from tracim_backend.lib.utils.utils import DATETIME_FORMAT
@@ -1568,15 +1567,15 @@ class WorkspaceModifySchema(marshmallow.Schema):
         allow_none=True,
         dump_default=None,
     )
-    default_screen = StrippedString(
+    default_screen = EnumField(
+        WorkspaceScreens,
         metadata={
             "example": WorkspaceScreens.DASHBOARD.value,
             "description": "default screen show when opening workspace",
         },
-        validate=workspace_screen_validator,
         required=False,
         allow_none=True,
-        dump_default=None,
+        load_default=WorkspaceScreens.DASHBOARD.value,
     )
     publication_enabled = marshmallow.fields.Bool(
         required=False,
@@ -1619,15 +1618,15 @@ class WorkspaceCreationSchema(marshmallow.Schema):
         validate=user_role_validator,
         required=True,
     )
-    default_screen = StrippedString(
+    default_screen = EnumField(
+        WorkspaceScreens,
         metadata={
             "example": WorkspaceScreens.DASHBOARD.value,
             "description": "default screen show when opening workspace",
         },
-        validate=workspace_screen_validator,
         required=False,
         allow_none=True,
-        dump_default=None,
+        load_default=WorkspaceScreens.DASHBOARD.value,
     )
     public_upload_enabled = marshmallow.fields.Bool(
         required=False,
@@ -1722,8 +1721,8 @@ class WorkspaceWithoutDescriptionSchema(WorkspaceDigestSchema):
             "description": "default role for new users in this workspace",
         },
     )
-    default_screen = StrippedString(
-        validate=workspace_screen_validator,
+    default_screen = EnumField(
+        WorkspaceScreens,
         required=True,
         metadata={
             "example": WorkspaceScreens.DASHBOARD.value,

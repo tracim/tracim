@@ -206,7 +206,7 @@ class WorkspaceController(Controller):
             public_download_enabled=hapic_data.body.public_download_enabled,
             public_upload_enabled=hapic_data.body.public_upload_enabled,
             default_user_role=hapic_data.body.default_user_role,
-            default_screen=hapic_data.body.default_screen.upper(),
+            default_screen=hapic_data.body.default_screen,
             publication_enabled=hapic_data.body.publication_enabled,
             save_now=True,
         )
@@ -243,7 +243,7 @@ class WorkspaceController(Controller):
             public_download_enabled=hapic_data.body.public_download_enabled,
             public_upload_enabled=hapic_data.body.public_upload_enabled,
             default_user_role=hapic_data.body.default_user_role,
-            default_screen=hapic_data.body.default_screen.upper(),
+            default_screen=hapic_data.body.default_screen,
             publication_enabled=hapic_data.body.publication_enabled,
             parent=parent,
         )
