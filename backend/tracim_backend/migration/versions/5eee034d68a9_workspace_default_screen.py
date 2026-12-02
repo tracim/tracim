@@ -15,16 +15,19 @@ down_revision = "527a180de9dc"
 
 
 def upgrade():
-    op.add_column(
-        "workspaces",
-        sa.Column(
-            "default_screen",
-            sa.Enum("AGENDA", "CONTENTS", "DASHBOARD", "GALLERY", "NEWS", name="workspacescreens"),
-            server_default="DASHBOARD",
-            nullable=False,
-        ),
-    )
+    with op.batch_alter_table("workspaces") as batch_op:
+        batch_op.add_column(
+            sa.Column(
+                "default_screen",
+                sa.Enum(
+                    "AGENDA", "CONTENTS", "DASHBOARD", "GALLERY", "NEWS", name="workspace_screens"
+                ),
+                server_default="DASHBOARD",
+                nullable=False,
+            ),
+        )
 
 
 def downgrade():
-    op.drop_column("workspaces", "default_screen")
+    with op.batch_alter_table("workspaces") as batch_op:
+        batch_op.drop_column("default_screen")
