@@ -294,5 +294,7 @@
   "Error while saving the user configuration": "Erreur lors de l'enregistrement de la configuration utilisateur",
   "Error while saving the new description": "Erreur lors de l'enregistrement de la description",
   "Assigned by me": "Tâches que j’ai attribuées",
-  "Filter the tasks": "Filtrer les tâches"
+  "Filter the tasks": "Filtrer les tâches",
+  "Reply": "Répondre",
+  "Reply comment": "Répondre au commentaire"
 }
