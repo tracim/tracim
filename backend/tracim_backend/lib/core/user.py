@@ -45,6 +45,7 @@ from tracim_backend.exceptions import EmailValidationFailed
 from tracim_backend.exceptions import EmptyValueNotAllowed
 from tracim_backend.exceptions import ExternalAuthUserEmailModificationDisallowed
 from tracim_backend.exceptions import ExternalAuthUserPasswordModificationDisallowed
+from tracim_backend.exceptions import ExternalAuthUserUsernameModificationDisallowed
 from tracim_backend.exceptions import GuestUserNotAllowed
 from tracim_backend.exceptions import InvalidUsernameFormat
 from tracim_backend.exceptions import MissingEmailCantResetPassword
@@ -621,18 +622,29 @@ need to be in every workspace you include."
             if self._config.LDAP_USERNAME_ATTRIBUTE:
                 username = ldap_data[self._config.LDAP_USERNAME_ATTRIBUTE][0]
             # INFO - G.M - 2018-11-08 - Create new user from ldap credentials
+            # TODO - A.L - 2026-12-01 - The external_id will currently used the
+            # value from the login form, but it can differ from the real LDAP
+            # login (since it is possible to find an account from both username
+            # and email). It will be necessary to use the correct value in the
+            # future.
             user = self.create_user(
                 email=mail,
                 username=username,
                 name=name,
                 profile=profile,
                 auth_type=AuthType.LDAP,
+                external_id=login,
                 do_save=True,
                 do_notify=False,
             )
             transaction.commit()
             # INFO - G.M - 2018-11-08 - get new created user
             user = self.get_one_by_login(login)
+
+        # INFO - A.L - 2026-11-30 - Update the external_id if the field is
+        # currently empty
+        elif not user.external_id:
+            user = self.update(user=user, external_id=login)
 
         if user.is_deleted:
             raise UserDoesNotExist("This user has been deleted")
@@ -952,15 +964,21 @@ need to be in every workspace you include."
         return user
 
     def set_email(
-        self, user: User, loggedin_user_password: str, email: str, do_save: bool = True
+        self,
+        user: User,
+        loggedin_user_password: str,
+        email: str,
+        ldap_connector: "Connector" = None,
+        do_save: bool = True,
     ) -> User:
         """
         Set email address of user if loggedin user password is correct
         :param user: User who need email changed
         :param loggedin_user_password: plaintext password of logged user (not
         same as user)
-        :param email:
-        :param do_save:
+        :param email: new email
+        :param ldap_connector: LDAP connector from current session
+        :param do_save: if True, flush database session
         :return:
         """
         if not self._user:
@@ -968,10 +986,21 @@ need to be in every workspace you include."
 
         self._check_email_modification_allowed(user)
 
-        if not self._user.validate_password(loggedin_user_password):
+        if not self._user.validate_password(loggedin_user_password, ldap_connector):
             raise WrongUserPassword(
                 "Wrong password for authenticated user {}".format(self._user.user_id)
             )
+
+        if (
+            user.auth_type == AuthType.LDAP
+            and self._config.LDAP_MAIL_ATTRIBUTE
+            and "email" in self._config.USER__READ_ONLY_FIELDS[AuthType.LDAP]
+        ):
+            raise ExternalAuthUserUsernameModificationDisallowed(
+                f"User {user.user_id} [external id: {user.external_id}] is link "
+                "with an external authentication method, email modification disallowed."
+            )
+
         self.update(user=user, email=email, do_save=do_save)
         return user
 
@@ -980,6 +1009,7 @@ need to be in every workspace you include."
         user: User,
         loggedin_user_password: str,
         username: str,
+        ldap_connector: "Connector" = None,
         do_save: bool = True,
     ) -> User:
         """
@@ -988,16 +1018,28 @@ need to be in every workspace you include."
         :param loggedin_user_password: plaintext password of logged user (not
         same as user)
         :param username: new username
+        :param ldap_connector: LDAP connector from current session
         :param do_save: if True, flush database session
         :return:
         """
         if not self._user:
             raise NoUserSetted("Current User should be set in UserApi to use this method")
 
-        if not self._user.validate_password(loggedin_user_password):
+        if not self._user.validate_password(loggedin_user_password, ldap_connector):
             raise WrongUserPassword(
                 "Wrong password for authenticated user {}".format(self._user.user_id)
             )
+
+        if (
+            user.auth_type == AuthType.LDAP
+            and self._config.LDAP_USERNAME_ATTRIBUTE
+            and "username" in self._config.USER__READ_ONLY_FIELDS[AuthType.LDAP]
+        ):
+            raise ExternalAuthUserUsernameModificationDisallowed(
+                f"User {user.user_id} [external id: {user.external_id}] is link "
+                "with an external authentication method, username modification disallowed."
+            )
+
         self.update(user=user, username=username, do_save=do_save)
         return user
 
@@ -1195,6 +1237,7 @@ need to be in every workspace you include."
         if user.auth_type and user.auth_type not in [
             AuthType.INTERNAL,
             AuthType.UNKNOWN,
+            AuthType.LDAP,
             AuthType.SAML,
         ]:
             raise ExternalAuthUserEmailModificationDisallowed(

@@ -38,6 +38,8 @@ from tracim_backend.models.mixins import TrashableMixin
 from tracim_backend.models.types import TracimUploadedFileField
 
 if TYPE_CHECKING:
+    from pyramid_ldap3 import Connector
+
     from tracim_backend.models.data import UserWorkspaceConfig
     from tracim_backend.models.data import Workspace
 __all__ = ["User"]
@@ -236,7 +238,11 @@ class User(TrashableMixin, DeclarativeBase):
 
     password = synonym("_password", descriptor=property(_get_password, _set_password))
 
-    def validate_password(self, cleartext_password: typing.Optional[str]) -> bool:
+    def validate_password(
+        self,
+        cleartext_password: typing.Optional[str],
+        ldap_connector: "Connector" = None,
+    ) -> bool:
         """
         Check the password against existing credentials.
 
@@ -244,9 +250,14 @@ class User(TrashableMixin, DeclarativeBase):
             to try and authenticate. This is the clear text version that we
             will need to match against the hashed one in the database.
         :type cleartext_password: unicode object.
+        :param ldap_connector: the instance of the connector to validate the
+            password through LDAP.
         :return: Whether the password is valid.
         :rtype: bool
         """
+
+        if self.auth_type == AuthType.LDAP and ldap_connector is not None:
+            return ldap_connector.authenticate(self.external_id, cleartext_password)
 
         if not self.password:
             return False

@@ -4,6 +4,7 @@ from http import HTTPStatus
 import json
 from pyramid.config import Configurator
 from pyramid.response import Response
+from pyramid_ldap3 import get_ldap_connector
 import typing
 
 from tracim_backend.config import CFG  # noqa: F401
@@ -368,10 +369,16 @@ class UserController(Controller):
             current_user=request.current_user, session=request.dbsession, config=app_config  # User
         )
         check_has_write_rights(UserReadOnlyFields.EMAIL, app_config, request)
+
+        ldap_connector = None
+        if request.candidate_user.auth_type == AuthType.LDAP:
+            ldap_connector = get_ldap_connector(request)
+
         user = uapi.set_email(
             request.candidate_user,
             hapic_data.body.loggedin_user_password,
             hapic_data.body.email,
+            ldap_connector=ldap_connector,
             do_save=True,
         )
         return uapi.get_user_with_context(user)
@@ -395,10 +402,16 @@ class UserController(Controller):
             current_user=request.current_user, session=request.dbsession, config=app_config  # User
         )
         check_has_write_rights(UserReadOnlyFields.USERNAME, app_config, request)
+
+        ldap_connector = None
+        if request.candidate_user.auth_type == AuthType.LDAP:
+            ldap_connector = get_ldap_connector(request)
+
         user = uapi.set_username(
             request.candidate_user,
             hapic_data.body.loggedin_user_password,
             hapic_data.body.username,
+            ldap_connector=ldap_connector,
             do_save=True,
         )
         return uapi.get_user_with_context(user)

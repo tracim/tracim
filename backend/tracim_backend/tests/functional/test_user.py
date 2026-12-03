@@ -4538,12 +4538,11 @@ class TestSetEmailPasswordLdapEndpoint(object):
             "email": "mysuperemail@email.fr",
             "loggedin_user_password": "admin@admin.admin",
         }
-        res = web_testapp.put_json("/api/users/{}/email".format(user_id), params=params, status=400)
-        assert res.json_body["code"] == ErrorCode.EXTERNAL_AUTH_USER_EMAIL_MODIFICATION_UNALLOWED
+        res = web_testapp.put_json("/api/users/{}/email".format(user_id), params=params, status=200)
         # Check After
         res = web_testapp.get("/api/users/{}".format(user_id), status=200)
         res = res.json_body
-        assert res["email"] == "test@test.test"
+        assert res["email"] == "mysuperemail@email.fr"
         assert res["auth_type"] == "ldap"
 
     def test_api__set_user_password_ldap__ok_200__admin(
@@ -6060,7 +6059,7 @@ class TestUserEnpointsLDAPAuth(object):
         assert res.json_body["code"] == ErrorCode.EXTERNAL_AUTH_USER_PASSWORD_MODIFICATION_UNALLOWED
 
     @pytest.mark.ldap
-    def test_api_set_user_email__err__400__setting_email_unallowed_for_ldap_user(self, web_testapp):
+    def test_api_set_user_email__ok__setting_email_allowed_for_ldap_user(self, web_testapp):
         web_testapp.authorization = (
             "Basic",
             ("professor@planetexpress.com", "professor"),
@@ -6072,10 +6071,9 @@ class TestUserEnpointsLDAPAuth(object):
             "email": "hubertnewemail@planetexpress.com",
             "loggedin_user_password": "professor",
         }
-        res = web_testapp.put_json("/api/users/{}/email".format(user_id), params=params, status=400)
-        assert isinstance(res.json, dict)
-        assert "code" in res.json.keys()
-        assert res.json_body["code"] == ErrorCode.EXTERNAL_AUTH_USER_EMAIL_MODIFICATION_UNALLOWED
+        res = web_testapp.put_json("/api/users/{}/email".format(user_id), params=params, status=200)
+        res = res.json_body
+        assert res["email"] == "hubertnewemail@planetexpress.com"
 
     @pytest.mark.ldap
     def test_api__create_user__ok_200__full_admin(self, web_testapp, user_api_factory):
