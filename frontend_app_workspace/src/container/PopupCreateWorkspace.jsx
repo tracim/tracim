@@ -30,9 +30,10 @@ import { debug } from '../debug.js'
 
 const STEPS = {
   SET_NAME: 0,
-  SET_PARENT: 1,
-  SET_ROLE: 2,
-  SET_SCREEN: 3
+  SET_WORKSPACE: 1,
+  SET_SCREEN: 2,
+  SET_PARENT: 3,
+  SET_ROLE: 4
 }
 
 export class PopupCreateWorkspace extends React.Component {
@@ -103,17 +104,26 @@ export class PopupCreateWorkspace extends React.Component {
     const { state } = this
 
     const areParentSpacesVisible = state.config.system.config.ui__spaces__creation__parent_space_choice__visible
+    const allowedTypes = state.allowedTypes.length > 1
 
     switch (state.currentStep) {
-      case STEPS.SET_PARENT:
+      case STEPS.SET_WORKSPACE:
         this.setState({ currentStep: STEPS.SET_NAME })
         break
+      case STEPS.SET_PARENT:
+        this.setState({ currentStep: STEPS.SET_SCREEN })
+        break
       case STEPS.SET_ROLE:
-        this.setState({ currentStep: areParentSpacesVisible ? STEPS.SET_PARENT : STEPS.SET_NAME })
-        await this.fetchSpaces()
+        this.setState({ currentStep: areParentSpacesVisible ? STEPS.SET_PARENT : STEPS.SET_SCREEN })
+        if (areParentSpacesVisible) {
+          await this.fetchSpaces()
+        }
         break
       case STEPS.SET_SCREEN:
-        this.setState({ currentStep: STEPS.SET_ROLE })
+        this.setState({ currentStep: allowedTypes ? STEPS.SET_WORKSPACE : STEPS.SET_NAME })
+        if (!allowedTypes) {
+          await this.fetchSpaces()
+        }
         break
     }
   }
@@ -122,17 +132,26 @@ export class PopupCreateWorkspace extends React.Component {
     const { state } = this
 
     const areParentSpacesVisible = state.config.system.config.ui__spaces__creation__parent_space_choice__visible
+    const allowedTypes = state.allowedTypes.length > 1
 
     switch (state.currentStep) {
       case STEPS.SET_NAME:
-        this.setState({ currentStep: areParentSpacesVisible ? STEPS.SET_PARENT : STEPS.SET_ROLE })
-        await this.fetchSpaces()
+        this.setState({ currentStep: allowedTypes ? STEPS.SET_WORKSPACE : STEPS.SET_SCREEN })
+        if (!allowedTypes) {
+          await this.fetchSpaces()
+        }
+        break
+      case STEPS.SET_WORKSPACE:
+        this.setState({ currentStep: STEPS.SET_SCREEN })
         break
       case STEPS.SET_PARENT:
         this.setState({ currentStep: STEPS.SET_ROLE })
         break
-      case STEPS.SET_ROLE:
-        this.setState({ currentStep: STEPS.SET_SCREEN })
+      case STEPS.SET_SCREEN:
+        this.setState({ currentStep: areParentSpacesVisible ? STEPS.SET_PARENT : STEPS.SET_ROLE })
+        if (areParentSpacesVisible) {
+          await this.fetchSpaces()
+        }
         break
     }
   }
@@ -250,21 +269,43 @@ export class PopupCreateWorkspace extends React.Component {
                 autoFocus
               />
 
-              {state.allowedTypes.length > 1 && (
-                <>
-                  <div className='newSpace__label'> {props.t("Space's type:")} </div>
-                  <SingleChoiceList
-                    list={state.allowedTypes}
-                    onChange={this.handleChangeSpacesType}
-                    currentValue={state.newType}
-                  />
-                </>
-              )}
-
               <div className='newSpace__button'>
                 <button
                   className={buttonStyleCallToAction}
-                  disabled={!state.newName || !state.newType}
+                  disabled={!state.newName}
+                  onClick={this.handleClickNext}
+                  title={props.t('Next')}
+                  type='button'
+                >
+                  {props.t('Next')} <i className='fas fa-arrow-right newSpace__icon__right' />
+                </button>
+              </div>
+            </>
+          )}
+          {state.currentStep === STEPS.SET_WORKSPACE && state.allowedTypes.length > 1 && (
+            <>
+              <div className='newSpace__label'> {props.t("Space's type:")} </div>
+
+              <SingleChoiceList
+                list={state.allowedTypes}
+                onChange={this.handleChangeSpacesType}
+                currentValue={state.newType}
+              />
+
+              <div className='newSpace__button'>
+                <button
+                  className='btn primaryColorBgHover newSpace__button__back'
+                  disabled={!state.newName || state.newName.length === 0 || !state.newType || state.newType.length === 0}
+                  onClick={this.handleClickBack}
+                  title={props.t('Back')}
+                  type='button'
+                >
+                  <i className='fas fa-arrow-left newSpace__icon__left' /> {props.t('Back')}
+                </button>
+
+                <button
+                  className={buttonStyleCallToAction}
+                  disabled={!state.newType}
                   onClick={this.handleClickNext}
                   title={props.t('Next')}
                   type='button'
@@ -296,7 +337,6 @@ export class PopupCreateWorkspace extends React.Component {
               <div className='newSpace__button'>
                 <button
                   className='btn primaryColorBgHover newSpace__button__back'
-                  disabled={!state.newName || state.newName.length === 0 || !state.newType || state.newType.length === 0}
                   onClick={this.handleClickBack}
                   title={props.t('Back')}
                   type='button'
@@ -306,7 +346,6 @@ export class PopupCreateWorkspace extends React.Component {
 
                 <button
                   className={buttonStyleCallToAction}
-                  disabled={!state.newName || !state.newType}
                   onClick={this.handleClickNext}
                   title={props.t('Next')}
                   type='button'
@@ -343,7 +382,6 @@ export class PopupCreateWorkspace extends React.Component {
               <div className='newSpace__button'>
                 <button
                   className='btn primaryColorBgHover newSpace__button__back'
-                  disabled={!state.newName || state.newName.length === 0 || !state.newType || state.newType.length === 0}
                   onClick={this.handleClickBack}
                   title={props.t('Back')}
                   type='button'
@@ -353,12 +391,12 @@ export class PopupCreateWorkspace extends React.Component {
 
                 <button
                   className={buttonStyleCallToAction}
-                  disabled={!state.newName || !state.newType}
-                  onClick={this.handleClickNext}
-                  title={props.t('Next')}
+                  disabled={!state.newName || state.newName.length === 0 || !state.newType || state.newType.length === 0 || !state.newDefaultScreen}
+                  onClick={this.handleValidate}
+                  title={props.t('Create')}
                   type='button'
                 >
-                  {props.t('Next')} <i className='fas fa-arrow-right newSpace__icon__right' />
+                  {props.t('Create')} <i className='fas fa-check newSpace__icon__right' />
                 </button>
               </div>
             </>
@@ -390,7 +428,6 @@ export class PopupCreateWorkspace extends React.Component {
               <div className='newSpace__button'>
                 <button
                   className='btn primaryColorBgHover newSpace__button__back'
-                  disabled={!state.newName || state.newName.length === 0 || !state.newType || state.newType.length === 0}
                   onClick={this.handleClickBack}
                   title={props.t('Back')}
                   type='button'
@@ -401,11 +438,11 @@ export class PopupCreateWorkspace extends React.Component {
                 <button
                   className={buttonStyleCallToAction}
                   disabled={!state.newDefaultScreen}
-                  onClick={this.handleValidate}
-                  title={props.t('Create')}
+                  onClick={this.handleClickNext}
+                  title={props.t('Next')}
                   type='button'
                 >
-                  {props.t('Create')} <i className='fas fa-check newSpace__icon__right' />
+                  {props.t('Next')} <i className='fas fa-arrow-right newSpace__icon__right' />
                 </button>
               </div>
             </>
