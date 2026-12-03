@@ -52,6 +52,7 @@ describe('reducer currentWorkspace.js', () => {
           accessType: firstWorkspaceFromApi.access_type,
           agendaEnabled: firstWorkspaceFromApi.agenda_enabled,
           defaultRole: firstWorkspaceFromApi.default_user_role,
+          defaultScreen: firstWorkspaceFromApi.default_screen,
           description: firstWorkspaceFromApi.description,
           downloadEnabled: firstWorkspaceFromApi.public_download_enabled,
           id: firstWorkspaceFromApi.workspace_id,

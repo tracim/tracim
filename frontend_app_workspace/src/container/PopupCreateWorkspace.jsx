@@ -17,7 +17,6 @@ import {
   SPACE_TYPE,
   SPACE_TYPE_LIST,
   TracimComponent,
-  WORKSPACE_SCREENS,
   WORKSPACE_SCREENS_LIST
 } from 'tracim_frontend_lib'
 import {
@@ -28,7 +27,7 @@ import {
 import i18n from '../i18n.js'
 import { debug } from '../debug.js'
 
-const STEPS = {
+export const STEPS = {
   SET_NAME: 0,
   SET_WORKSPACE: 1,
   SET_SCREEN: 2,
@@ -49,7 +48,7 @@ export class PopupCreateWorkspace extends React.Component {
       currentStep: STEPS.SET_NAME,
       loggedUser: param.loggedUser,
       newDefaultRole: '',
-      newDefaultScreen: WORKSPACE_SCREENS.DASHBOARD,
+      newDefaultScreen: 'dashboard',
       newParentSpace: {
         value: props.t('None'),
         label: props.t('None'),
