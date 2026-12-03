@@ -15,7 +15,7 @@ down_revision = "527a180de9dc"
 
 
 def upgrade():
-    enum = sa.Enum("AGENDA", "CONTENTS", "DASHBOARD", "GALLERY", "NEWS", name="workspace_screens")
+    enum = sa.Enum("AGENDA", "CONTENTS", "DASHBOARD", "GALLERY", "NEWS", name="workspacescreens")
     enum.create(op.get_bind(), checkfirst=False)
     with op.batch_alter_table("workspaces") as batch_op:
         batch_op.add_column(
@@ -31,4 +31,4 @@ def upgrade():
 def downgrade():
     with op.batch_alter_table("workspaces") as batch_op:
         batch_op.drop_column("default_screen")
-    sa.Enum(name="workspace_screens").drop(op.get_bind(), checkfirst=False)
+    sa.Enum(name="workspacescreens").drop(op.get_bind(), checkfirst=False)

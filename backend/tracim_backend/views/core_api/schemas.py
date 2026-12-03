@@ -1575,7 +1575,7 @@ class WorkspaceModifySchema(marshmallow.Schema):
         },
         required=False,
         allow_none=True,
-        load_default=WorkspaceScreens.DASHBOARD.value,
+        dump_default=WorkspaceScreens.DASHBOARD,
     )
     publication_enabled = marshmallow.fields.Bool(
         required=False,
@@ -1626,7 +1626,7 @@ class WorkspaceCreationSchema(marshmallow.Schema):
         },
         required=False,
         allow_none=True,
-        load_default=WorkspaceScreens.DASHBOARD.value,
+        dump_default=WorkspaceScreens.DASHBOARD,
     )
     public_upload_enabled = marshmallow.fields.Bool(
         required=False,
