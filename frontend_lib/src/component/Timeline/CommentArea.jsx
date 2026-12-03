@@ -42,7 +42,7 @@ export const CommentArea = props => {
         setContent(savedComment)
       }
     }
-  }, [props.contentType, props.contentId, props.workspaceId])
+  }, [props.contentType, props.contentId, props.workspaceId, props.newComment])
 
   useEffect(() => {
     if (content === undefined || content === '') {

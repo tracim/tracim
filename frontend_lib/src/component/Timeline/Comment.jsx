@@ -132,6 +132,19 @@ const Comment = (props) => {
                       )
                     )}
 
+                    {(!isFile &&
+                      <IconButton
+                        icon='fas fa-fw fa-reply'
+                        intent='link'
+                        key='replyComment'
+                        mode='dark'
+                        onClick={props.onClickReplyComment}
+                        text={props.t('Reply')}
+                        title={props.t('Reply comment')}
+                        textMobile={props.t('Reply comment')}
+                      />
+                    )}
+
                     {(actionsAllowed &&
                       <IconButton
                         icon='far fa-fw fa-trash-alt'
@@ -250,6 +263,7 @@ Comment.propTypes = {
   onClickPermanentlyDeleteComment: PropTypes.func,
   shouldShowPermanentlyDeleteButton: PropTypes.bool,
   onClickEditComment: PropTypes.func,
+  onClickReplyComment: PropTypes.func,
   onClickOpenFileComment: PropTypes.func,
   onClickRestore: PropTypes.func.isRequired,
   onClickToggleCommentList: PropTypes.func,
@@ -271,6 +285,7 @@ Comment.defaultProps = {
   onClickPermanentlyDeleteComment: () => {},
   shouldShowPermanentlyDeleteButton: false,
   onClickEditComment: () => {},
+  onClickReplyComment: () => {},
   onClickOpenFileComment: () => {},
   text: '',
   threadLength: 0,

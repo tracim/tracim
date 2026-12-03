@@ -47,6 +47,7 @@ export class Timeline extends React.Component {
       commentToDelete: null,
       invalidMentionList: [],
       newComment: {},
+      repliedComment: '',
       showDeleteCommentPopup: false,
       showEditCommentPopup: false,
       showPermanentlyDeletePopup: false,
@@ -76,6 +77,19 @@ export class Timeline extends React.Component {
 
   handleClickEditComment = (comment) => {
     this.setState({ showEditCommentPopup: true, newComment: comment })
+  }
+
+  handleClickReplyComment = (comment) => {
+    const { props } = this
+
+    const rawContent = replaceHTMLElementWithMention(
+      props.memberList,
+      comment.raw_content
+    )
+    this.setState({
+      repliedComment: rawContent.length > 0
+        ? `<blockquote>${rawContent}</blockquote><p></p>` : ''
+    })
   }
 
   handleClickValidateEditComment = (comment, commentId, parentId) => {
@@ -199,6 +213,7 @@ export class Timeline extends React.Component {
                       props.onChangeTranslationTargetLanguageCode(languageCode)
                     }}
                     translationTargetLanguageCode={props.translationTargetLanguageCode}
+                    onClickReplyComment={() => this.handleClickReplyComment(content)}
                     onClickEditComment={() => this.handleClickEditComment(content)}
                     onClickDeleteComment={() => this.handleToggleDeleteCommentPopup(content)}
                     onClickPermanentlyDeleteComment={() => this.handleClickPermanentlyDeleteButton(content)}
@@ -285,6 +300,7 @@ export class Timeline extends React.Component {
               language={props.loggedUser.lang}
               memberList={props.memberList}
               multipleFiles
+              newComment={state.repliedComment}
               placeholder={props.t('Write an answer...')}
               submitLabel={props.t('Send')}
             />
