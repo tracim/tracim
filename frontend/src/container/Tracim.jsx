@@ -38,7 +38,8 @@ import {
   Loading,
   TracimComponent,
   buildHeadTitle,
-  serialize
+  serialize,
+  WORKSPACE_SCREENS
 } from 'tracim_frontend_lib'
 import {
   COOKIE_FRONTEND,
@@ -541,9 +542,22 @@ export class Tracim extends React.Component {
 
                 <Route
                   exact
-                  path={`${PAGE.WORKSPACE.ROOT}/:idws`}
-                  render={props2 => // handle '/workspaces/:id' and add '/contents'
-                    <Redirect to={{ pathname: PAGE.WORKSPACE.CONTENT_LIST(props2.match.params.idws), state: { from: props.location } }} />}
+                  path={PAGE.WORKSPACE.HOME_REDIRECT(':idws', ':scws')}
+                  render={({ match }) => {
+                    if (match.params.scws === WORKSPACE_SCREENS.AGENDA) {
+                      return <Redirect to={{ pathname: PAGE.WORKSPACE.AGENDA(match.params.idws), state: { from: props.location } }} />
+                    }
+                    if (match.params.scws === WORKSPACE_SCREENS.CONTENTS) {
+                      return <Redirect to={{ pathname: PAGE.WORKSPACE.CONTENT_LIST(match.params.idws), state: { from: props.location } }} />
+                    }
+                    if (match.params.scws === WORKSPACE_SCREENS.GALLERY) {
+                      return <Redirect to={{ pathname: PAGE.WORKSPACE.GALLERY(match.params.idws), state: { from: props.location } }} />
+                    }
+                    if (match.params.scws === WORKSPACE_SCREENS.NEWS) {
+                      return <Redirect to={{ pathname: PAGE.WORKSPACE.PUBLICATIONS(match.params.idws), state: { from: props.location } }} />
+                    }
+                    return <Redirect to={{ pathname: PAGE.WORKSPACE.DASHBOARD(match.params.idws), state: { from: props.location } }} />
+                  }}
                 />
 
                 <Route

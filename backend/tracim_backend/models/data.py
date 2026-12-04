@@ -71,6 +71,14 @@ class WorkspaceAccessType(enum.Enum):
     OPEN = "open"
 
 
+class WorkspaceScreens(enum.Enum):
+    AGENDA = "agenda"
+    CONTENTS = "contents"
+    DASHBOARD = "dashboard"
+    GALLERY = "gallery"
+    NEWS = "news"
+
+
 class EmailNotificationType(enum.Enum):
     INDIVIDUAL = "individual"
     NONE = "none"
@@ -181,6 +189,11 @@ class Workspace(CreationDateMixin, UpdateDateMixin, TrashableMixin, DeclarativeB
         Enum(WorkspaceRoles),
         nullable=False,
         server_default=WorkspaceRoles.READER.name,
+    )
+    default_screen = Column(
+        Enum(WorkspaceScreens),
+        nullable=False,
+        server_default=WorkspaceScreens.DASHBOARD.name,
     )
     parent_id = Column(Integer, ForeignKey("workspaces.workspace_id"), nullable=True, default=None)
     children = relationship(

@@ -13,6 +13,8 @@ export const PAGE = {
   WORKSPACE: {
     ADVANCED_DASHBOARD: (idws = ':idws') => `/ui/workspaces/${idws}/advanced_dashboard`,
     ROOT: '/ui/workspaces',
+    HOME: (idws = ':idws') => `/ui/workspaces/${idws}`,
+    HOME_REDIRECT: (idws = ':idws', scws = ':scws') => `/ui/workspaces/${idws}/redirect/${scws}`,
     DASHBOARD: (idws = ':idws') => `/ui/workspaces/${idws}/dashboard`,
     NEW: (idws, type) => `/ui/workspaces/${idws}/contents/${type}/new`,
     AGENDA: (idws = ':idws') => `/ui/workspaces/${idws}/agenda`,
@@ -399,3 +401,58 @@ export const USER_CALL_STATE = {
 }
 
 export const USERNAME_ALLOWED_CHARACTERS_REGEX = /[a-zA-Z0-9\-_]/
+
+export const WORKSPACE_SCREENS = {
+  AGENDA: 'agenda',
+  CONTENTS: 'contents',
+  DASHBOARD: 'dashboard',
+  GALLERY: 'gallery',
+  NEWS: 'news'
+}
+export const WORKSPACE_SCREENS_LIST = [
+  {
+    id: 0,
+    slug: WORKSPACE_SCREENS.DASHBOARD,
+    faIcon: 'fas fa-tachometer-alt',
+    tradKey: [
+      i18n.t('Dashboard')
+    ],
+    label: 'Dashboard'
+  },
+  {
+    id: 1,
+    slug: WORKSPACE_SCREENS.NEWS,
+    faIcon: 'fas fa-stream',
+    tradKey: [
+      i18n.t('News')
+    ],
+    label: 'News'
+  },
+  {
+    id: 2,
+    slug: WORKSPACE_SCREENS.CONTENTS,
+    faIcon: 'fas fa-th',
+    tradKey: [
+      i18n.t('Contents')
+    ],
+    label: 'Contents'
+  },
+  {
+    id: 3,
+    slug: WORKSPACE_SCREENS.AGENDA,
+    faIcon: 'fas fa-calendar-alt',
+    tradKey: [
+      i18n.t('Agenda')
+    ],
+    label: 'Agenda'
+  },
+  {
+    id: 4,
+    slug: WORKSPACE_SCREENS.GALLERY,
+    faIcon: 'far fa-image',
+    tradKey: [
+      i18n.t('Gallery')
+    ],
+    label: 'Gallery'
+  }
+]

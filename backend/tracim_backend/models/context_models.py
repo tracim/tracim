@@ -724,6 +724,7 @@ class WorkspaceUpdate(object):
         label: Optional[str] = None,
         description: Optional[str] = None,
         default_user_role: Optional[str] = None,
+        default_screen: Optional[str] = None,
         agenda_enabled: Optional[bool] = None,
         public_upload_enabled: Optional[bool] = None,
         public_download_enabled: Optional[bool] = None,
@@ -737,6 +738,7 @@ class WorkspaceUpdate(object):
         self.default_user_role = None
         if default_user_role:
             self.default_user_role = WorkspaceRoles.get_role_from_slug(default_user_role)
+        self.default_screen = default_screen
         self.publication_enabled = publication_enabled
 
 
@@ -756,6 +758,7 @@ class WorkspaceCreate(object):
         public_download_enabled: bool = True,
         parent_id: Optional[int] = None,
         publication_enabled: Optional[bool] = None,
+        default_screen: Optional[str] = None,
     ) -> None:
         self.label = label
         self.description = description
@@ -764,6 +767,7 @@ class WorkspaceCreate(object):
         self.public_download_enabled = public_download_enabled
         self.access_type = WorkspaceAccessType(access_type)
         self.default_user_role = WorkspaceRoles.get_role_from_slug(default_user_role)
+        self.default_screen = default_screen
         self.parent_id = parent_id
         self.publication_enabled = publication_enabled
 
@@ -1110,6 +1114,11 @@ class WorkspaceInContext(object):
     def default_user_role(self) -> str:
         """default user role of the workspace"""
         return self.workspace.default_user_role.slug
+
+    @property
+    def default_screen(self) -> str:
+        """default screen of the workspace"""
+        return self.workspace.default_screen.value
 
     @property
     def id(self) -> int:

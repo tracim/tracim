@@ -24,6 +24,7 @@ import { serialize } from 'tracim_frontend_lib'
 const defaultWorkspace = {
   accessType: '',
   defaultRole: '',
+  defaultScreen: '',
   id: 0,
   slug: '',
   label: '',
@@ -44,6 +45,7 @@ export const serializeWorkspace = ws => {
     accessType: ws.access_type,
     agendaEnabled: ws.agenda_enabled,
     defaultRole: ws.default_user_role,
+    defaultScreen: ws.default_screen,
     description: ws.description,
     downloadEnabled: ws.public_download_enabled,
     id: ws.workspace_id,

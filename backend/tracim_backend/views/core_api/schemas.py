@@ -111,6 +111,7 @@ from tracim_backend.models.data import ContentSortOrder
 from tracim_backend.models.data import EmailNotificationType
 from tracim_backend.models.data import ToDoDispatcherType
 from tracim_backend.models.data import WorkspaceAccessType
+from tracim_backend.models.data import WorkspaceScreens
 from tracim_backend.models.event import EntityType
 from tracim_backend.models.event import EventTypeDatabaseParameters
 from tracim_backend.models.event import OperationType
@@ -1566,6 +1567,16 @@ class WorkspaceModifySchema(marshmallow.Schema):
         allow_none=True,
         dump_default=None,
     )
+    default_screen = EnumField(
+        WorkspaceScreens,
+        metadata={
+            "example": WorkspaceScreens.DASHBOARD.value,
+            "description": "default screen show when opening workspace",
+        },
+        required=False,
+        allow_none=True,
+        dump_default=WorkspaceScreens.DASHBOARD,
+    )
     publication_enabled = marshmallow.fields.Bool(
         required=False,
         metadata={
@@ -1606,6 +1617,16 @@ class WorkspaceCreationSchema(marshmallow.Schema):
         },
         validate=user_role_validator,
         required=True,
+    )
+    default_screen = EnumField(
+        WorkspaceScreens,
+        metadata={
+            "example": WorkspaceScreens.DASHBOARD.value,
+            "description": "default screen show when opening workspace",
+        },
+        required=False,
+        allow_none=True,
+        dump_default=WorkspaceScreens.DASHBOARD,
     )
     public_upload_enabled = marshmallow.fields.Bool(
         required=False,
@@ -1698,6 +1719,14 @@ class WorkspaceWithoutDescriptionSchema(WorkspaceDigestSchema):
         metadata={
             "example": WorkspaceRoles.READER.slug,
             "description": "default role for new users in this workspace",
+        },
+    )
+    default_screen = EnumField(
+        WorkspaceScreens,
+        required=True,
+        metadata={
+            "example": WorkspaceScreens.DASHBOARD.value,
+            "description": "default screen used when opening workspace",
         },
     )
     created = marshmallow.fields.DateTime(
