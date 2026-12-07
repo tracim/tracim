@@ -1,3 +1,5 @@
+import ipaddress
+import socket
 from urllib.parse import urljoin
 from urllib.parse import urlparse
 
@@ -68,6 +70,24 @@ class URLPreviewResponse(MaxLengthResponse):
         return self.headers.get("content-type")
 
 
+def _check_public_url(url: str) -> None:
+    """Refuse URLs whose host resolves to a non public address (SSRF protection)."""
+    error_message = "Can't generate URL preview for \"{}\"".format(url)
+    if not (url.startswith("http://") or url.startswith("https://")):
+        url = "http://" + url
+    hostname = urlparse(url).hostname
+    if not hostname:
+        raise UnavailableURLPreview(error_message)
+    try:
+        addresses = socket.getaddrinfo(hostname, None)
+    except (socket.gaierror, UnicodeError) as exc:
+        raise UnavailableURLPreview(error_message) from exc
+    for address in addresses:
+        ip = ipaddress.ip_address(address[4][0].split("%")[0])
+        if not ip.is_global or ip.is_multicast:
+            raise UnavailableURLPreview(error_message)
+
+
 class URLPreviewLib(object):
     def __init__(
         self,
@@ -76,6 +96,7 @@ class URLPreviewLib(object):
         self.app_config = config
 
     def get_preview(self, url: str) -> URLPreview:
+        _check_public_url(url)
         try:
             response = URLPreviewResponse(
                 do_request(
@@ -91,6 +112,8 @@ class URLPreviewLib(object):
                     content_length_limit=self.app_config.URL_PREVIEW__MAX_CONTENT_LENGTH,
                 )
             )
+            for hop in list(response.history) + [response]:
+                _check_public_url(hop.url)
             # INFO - GM - 2022-02-22 - Default case: preview from html metadata
             if response.is_html:
                 title, description, image_url = web_preview(url=url, content=response.text_content)
