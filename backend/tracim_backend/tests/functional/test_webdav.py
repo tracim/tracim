@@ -2037,3 +2037,274 @@ class TestFunctionalWebdavMoveSimpleFile(object):
             ),
             status=200,
         )
+
+
+def _create_webdav_test_file(
+    content_api, content_type_list, session, workspace, parent, filename, content
+):
+    with session.no_autoflush:
+        content_item = content_api.create(
+            content_type_slug=content_type_list.File.slug,
+            workspace=workspace,
+            parent=parent,
+            filename=filename,
+            do_save=False,
+            do_notify=False,
+        )
+        content_api.update_file_data(content_item, filename, "text/plain", content)
+        content_api.save(content_item)
+    return content_item
+
+
+@pytest.mark.usefixtures("base_fixture")
+@pytest.mark.parametrize("config_section", [{"name": "functional_webdav_test"}], indirect=True)
+class TestFunctionalWebdavMoveOverwrite(object):
+    """WebDAV MOVE with Overwrite: T onto an existing file."""
+
+    @pytest.mark.parametrize(
+        "role",
+        [UserWorkspaceConfig.CONTENT_MANAGER],
+        ids=["content_manager"],
+    )
+    def test_functional__webdav_move_file__ok__overwrite_existing_file_different_folder(
+        self,
+        user_api_factory,
+        admin_user,
+        workspace_api_factory,
+        user_workspace_config_api_factory,
+        content_api_factory,
+        content_type_list,
+        webdav_testapp,
+        session,
+        role,
+    ) -> None:
+        uapi = user_api_factory.get()
+        user = uapi.create_user(
+            "test@test.test",
+            password="test@test.test",
+            do_save=True,
+            do_notify=False,
+            profile=Profile.USER,
+        )
+        workspace = workspace_api_factory.get(
+            current_user=admin_user, show_deleted=True
+        ).create_workspace("workspace1", save_now=True)
+        user_workspace_config_api_factory.get().create_one(
+            user,
+            workspace,
+            role,
+            email_notification_type=EmailNotificationType.NONE,
+        )
+        api = content_api_factory.get()
+        folder1 = api.create(
+            content_type_slug=content_type_list.Folder.slug,
+            workspace=workspace,
+            label="folder1",
+            do_save=True,
+            do_notify=False,
+        )
+        folder2 = api.create(
+            content_type_slug=content_type_list.Folder.slug,
+            workspace=workspace,
+            label="folder2",
+            do_save=True,
+            do_notify=False,
+        )
+        _create_webdav_test_file(
+            api, content_type_list, session, workspace, folder1, "myfile.txt", b"new_content"
+        )
+        _create_webdav_test_file(
+            api, content_type_list, session, workspace, folder2, "myfile.txt", b"old_content"
+        )
+        transaction.commit()
+
+        webdav_testapp.authorization = ("Basic", ("test@test.test", "test@test.test"))
+        webdav_testapp.get("/workspace1.space/folder1/myfile.txt", status=200)
+        webdav_testapp.get("/workspace1.space/folder2/myfile.txt", status=200)
+        # MOVE onto an existing file replaces it and answers 204
+        webdav_testapp.request(
+            "/workspace1.space/folder1/myfile.txt",
+            method="MOVE",
+            headers={
+                "destination": "/workspace1.space/folder2/myfile.txt",
+                "overwrite": "T",
+            },
+            status=204,
+        )
+        webdav_testapp.get("/workspace1.space/folder1/myfile.txt", status=404)
+        res = webdav_testapp.get("/workspace1.space/folder2/myfile.txt", status=200)
+        assert res.body == b"new_content"
+
+    def test_functional__webdav_move_file__ok__overwrite_same_folder_as_contributor(
+        self,
+        user_api_factory,
+        admin_user,
+        workspace_api_factory,
+        user_workspace_config_api_factory,
+        content_api_factory,
+        content_type_list,
+        webdav_testapp,
+        session,
+    ) -> None:
+        """Same-folder rename over an existing file (the davfs2 upload flow).
+
+        davfs2 writes a temporary file in the target folder, then MOVEs it onto
+        the existing name. A contributor must be able to complete that rename.
+        """
+        uapi = user_api_factory.get()
+        user = uapi.create_user(
+            "test@test.test",
+            password="test@test.test",
+            do_save=True,
+            do_notify=False,
+            profile=Profile.USER,
+        )
+        workspace = workspace_api_factory.get(
+            current_user=admin_user, show_deleted=True
+        ).create_workspace("workspace1", save_now=True)
+        user_workspace_config_api_factory.get().create_one(
+            user,
+            workspace,
+            UserWorkspaceConfig.CONTRIBUTOR,
+            email_notification_type=EmailNotificationType.NONE,
+        )
+        api = content_api_factory.get()
+        folder = api.create(
+            content_type_slug=content_type_list.Folder.slug,
+            workspace=workspace,
+            label="folder1",
+            do_save=True,
+            do_notify=False,
+        )
+        _create_webdav_test_file(
+            api, content_type_list, session, workspace, folder, "target.txt", b"old_content"
+        )
+        _create_webdav_test_file(
+            api, content_type_list, session, workspace, folder, ".davfs.tmp123", b"new_content"
+        )
+        transaction.commit()
+
+        webdav_testapp.authorization = ("Basic", ("test@test.test", "test@test.test"))
+        webdav_testapp.get("/workspace1.space/folder1/target.txt", status=200)
+        webdav_testapp.request(
+            "/workspace1.space/folder1/.davfs.tmp123",
+            method="MOVE",
+            headers={
+                "destination": "/workspace1.space/folder1/target.txt",
+                "overwrite": "T",
+            },
+            status=204,
+        )
+        webdav_testapp.get("/workspace1.space/folder1/.davfs.tmp123", status=404)
+        res = webdav_testapp.get("/workspace1.space/folder1/target.txt", status=200)
+        assert res.body == b"new_content"
+
+    def test_functional__webdav_move_file__err__overwrite_different_folder_as_contributor(
+        self,
+        user_api_factory,
+        admin_user,
+        workspace_api_factory,
+        user_workspace_config_api_factory,
+        content_api_factory,
+        content_type_list,
+        webdav_testapp,
+        session,
+    ) -> None:
+        """A forbidden MOVE answers 403 and leaves both files untouched."""
+        uapi = user_api_factory.get()
+        user = uapi.create_user(
+            "test@test.test",
+            password="test@test.test",
+            do_save=True,
+            do_notify=False,
+            profile=Profile.USER,
+        )
+        workspace = workspace_api_factory.get(
+            current_user=admin_user, show_deleted=True
+        ).create_workspace("workspace1", save_now=True)
+        user_workspace_config_api_factory.get().create_one(
+            user,
+            workspace,
+            UserWorkspaceConfig.CONTRIBUTOR,
+            email_notification_type=EmailNotificationType.NONE,
+        )
+        api = content_api_factory.get()
+        folder1 = api.create(
+            content_type_slug=content_type_list.Folder.slug,
+            workspace=workspace,
+            label="folder1",
+            do_save=True,
+            do_notify=False,
+        )
+        folder2 = api.create(
+            content_type_slug=content_type_list.Folder.slug,
+            workspace=workspace,
+            label="folder2",
+            do_save=True,
+            do_notify=False,
+        )
+        _create_webdav_test_file(
+            api, content_type_list, session, workspace, folder1, "myfile.txt", b"new_content"
+        )
+        _create_webdav_test_file(
+            api, content_type_list, session, workspace, folder2, "myfile.txt", b"old_content"
+        )
+        transaction.commit()
+
+        webdav_testapp.authorization = ("Basic", ("test@test.test", "test@test.test"))
+        webdav_testapp.request(
+            "/workspace1.space/folder1/myfile.txt",
+            method="MOVE",
+            headers={
+                "destination": "/workspace1.space/folder2/myfile.txt",
+                "overwrite": "T",
+            },
+            status=403,
+        )
+        res = webdav_testapp.get("/workspace1.space/folder1/myfile.txt", status=200)
+        assert res.body == b"new_content"
+        res = webdav_testapp.get("/workspace1.space/folder2/myfile.txt", status=200)
+        assert res.body == b"old_content"
+
+    def test_functional__webdav_delete_file__err__contributor_forbidden(
+        self,
+        user_api_factory,
+        admin_user,
+        workspace_api_factory,
+        user_workspace_config_api_factory,
+        content_api_factory,
+        content_type_list,
+        webdav_testapp,
+        session,
+    ) -> None:
+        """DELETE still requires content manager rights and answers 403."""
+        uapi = user_api_factory.get()
+        user = uapi.create_user(
+            "test@test.test",
+            password="test@test.test",
+            do_save=True,
+            do_notify=False,
+            profile=Profile.USER,
+        )
+        workspace = workspace_api_factory.get(
+            current_user=admin_user, show_deleted=True
+        ).create_workspace("workspace1", save_now=True)
+        user_workspace_config_api_factory.get().create_one(
+            user,
+            workspace,
+            UserWorkspaceConfig.CONTRIBUTOR,
+            email_notification_type=EmailNotificationType.NONE,
+        )
+        api = content_api_factory.get()
+        _create_webdav_test_file(
+            api, content_type_list, session, workspace, None, "myfile.txt", b"content"
+        )
+        transaction.commit()
+
+        webdav_testapp.authorization = ("Basic", ("test@test.test", "test@test.test"))
+        webdav_testapp.request(
+            "/workspace1.space/myfile.txt",
+            method="DELETE",
+            status=403,
+        )
+        webdav_testapp.get("/workspace1.space/myfile.txt", status=200)

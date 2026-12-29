@@ -64,12 +64,46 @@ def webdav_check_right(authorization_checker: AuthorizationChecker):
             try:
                 authorization_checker.check(tracim_context=self.tracim_context)
             except TracimException as exc:
-                raise DAVError(HTTP_FORBIDDEN, contextinfo=str(exc)) from exc
+                raise DAVError(HTTP_FORBIDDEN, context_info=str(exc)) from exc
             return func(self, *arg, **kwarg)
 
         return wrapper
 
     return decorator
+
+
+def _delete_replaced_destination(resource: _DAVResource, dest_path: str) -> None:
+    """Delete the content already present at dest_path during a WebDAV MOVE.
+
+    wsgidav removes an existing destination before calling move_recursive().
+    Its generic delete() is restricted to content managers, which prevents a
+    contributor from overwriting a file with a same-folder rename (the flow
+    used by davfs2). The deletion is deferred here so it runs after the move
+    permission check instead.
+    """
+    dest_path = normpath(dest_path)
+    filename = webdav_convert_file_name_to_bdd(basename(dest_path))
+    tracim_context = resource.tracim_context
+    workspace = tracim_context.candidate_workspace
+    if not workspace:
+        return
+    try:
+        parent = tracim_context.candidate_parent_content
+    except ContentNotFound:
+        parent = None
+    try:
+        existing_content = resource.content_api.get_one_by_filename(
+            filename, workspace, parent
+        )
+    except ContentNotFound:
+        return
+    if existing_content is None or existing_content.content_id == resource.content.content_id:
+        return
+    with new_revision(
+        session=resource.session, tm=transaction.manager, content=existing_content
+    ):
+        resource.content_api.delete(existing_content)
+        resource.content_api.save(existing_content)
 
 
 def get_workspace_resource(
@@ -373,7 +407,7 @@ class ContentOnlyContainer(WebdavContainer):
             FileSizeOverWorkspaceEmptySpace,
             FileSizeOverOwnerEmptySpace,
         ) as exc:
-            raise DAVError(HTTP_REQUEST_ENTITY_TOO_LARGE, contextinfo=str(exc))
+            raise DAVError(HTTP_REQUEST_ENTITY_TOO_LARGE, context_info=str(exc))
         # return item
         return FakeFileStream(
             session=self.session,
@@ -401,7 +435,7 @@ class ContentOnlyContainer(WebdavContainer):
                 parent=self.content,
             )
         except TracimException as exc:
-            raise DAVError(HTTP_FORBIDDEN, contextinfo=str(exc)) from exc
+            raise DAVError(HTTP_FORBIDDEN, context_info=str(exc)) from exc
 
         self.content_api.save(folder)
 
@@ -569,7 +603,7 @@ class RootResource(DAVCollection):
 
         There we don't allow to create files at the root;
         """
-        raise DAVError(HTTP_FORBIDDEN, contextinfo="Not allowed to create new root")
+        raise DAVError(HTTP_FORBIDDEN, context_info="Not allowed to create new root")
 
     @webdav_check_right(is_trusted_user)
     def create_collection(self, name: str):
@@ -580,7 +614,7 @@ class RootResource(DAVCollection):
         We don't allow to create new workspaces through
         webdav client.
         """
-        raise DAVError(HTTP_FORBIDDEN, contextinfo="Not allowed to create item in the root dir")
+        raise DAVError(HTTP_FORBIDDEN, context_info="Not allowed to create item in the root dir")
 
 
 class WorkspaceResource(DAVCollection):
@@ -637,7 +671,7 @@ class WorkspaceResource(DAVCollection):
         try:
             can_delete_workspace.check(self.tracim_context)
         except TracimException as exc:
-            raise DAVError(HTTP_FORBIDDEN, contextinfo=str(exc))
+            raise DAVError(HTTP_FORBIDDEN, context_info=str(exc))
         raise DAVError(HTTP_FORBIDDEN, "Workspace deletion is not allowed through webdav")
 
     def support_recursive_move(self, dest_path):
@@ -646,7 +680,7 @@ class WorkspaceResource(DAVCollection):
     def move_recursive(self, dest_path: str):
         raise DAVError(
             HTTP_FORBIDDEN,
-            contextinfo="Not allowed to rename or move workspace through webdav",
+            context_info="Not allowed to rename or move workspace through webdav",
         )
 
     def get_member_names(self) -> typing.List[str]:
@@ -721,14 +755,23 @@ class FolderResource(DAVCollection):
     def get_last_modified(self) -> float:
         return mktime(self.content.updated.timetuple())
 
-    @webdav_check_right(is_content_manager)
     def delete(self):
+        if self.environ.get("REQUEST_METHOD") == "MOVE":
+            # NOTE - WebDAV MOVE with Overwrite: T removes the destination first.
+            # Defer the removal to move_folder()/move_file() so that it happens
+            # after the move permission check (and allows a contributor to
+            # overwrite a file through a same-folder rename).
+            return
+        try:
+            is_content_manager.check(tracim_context=self.tracim_context)
+        except TracimException as exc:
+            raise DAVError(HTTP_FORBIDDEN, context_info=str(exc)) from exc
         try:
             with new_revision(session=self.session, tm=transaction.manager, content=self.content):
                 self.content_api.delete(self.content)
                 self.content_api.save(self.content)
         except TracimException as exc:
-            raise DAVError(HTTP_FORBIDDEN, contextinfo=str(exc)) from exc
+            raise DAVError(HTTP_FORBIDDEN, context_info=str(exc)) from exc
         transaction.commit()
 
     def support_recursive_move(self, dest_path: str):
@@ -751,7 +794,7 @@ class FolderResource(DAVCollection):
         try:
             checker.check(self.tracim_context)
         except TracimException as exc:
-            raise DAVError(HTTP_FORBIDDEN, contextinfo=str(exc))
+            raise DAVError(HTTP_FORBIDDEN, context_info=str(exc))
 
         # we check if the path is good (not at the root path /)
         # and we move the content
@@ -776,13 +819,14 @@ class FolderResource(DAVCollection):
         try:
             checker.check(self.tracim_context)
         except TracimException as exc:
-            raise DAVError(HTTP_FORBIDDEN, contextinfo=str(exc))
+            raise DAVError(HTTP_FORBIDDEN, context_info=str(exc))
 
         destination_workspace = self.tracim_context.candidate_workspace
         try:
             destination_parent = self.tracim_context.candidate_parent_content
         except ContentNotFound:
             destination_parent = None
+        _delete_replaced_destination(self, dest_path)
         try:
             with new_revision(content=self.content, tm=transaction.manager, session=self.session):
                 # renaming file if needed
@@ -805,7 +849,7 @@ class FolderResource(DAVCollection):
                         must_stay_in_same_workspace=False,
                     )
         except TracimException as exc:
-            raise DAVError(HTTP_FORBIDDEN, contextinfo=str(exc)) from exc
+            raise DAVError(HTTP_FORBIDDEN, context_info=str(exc)) from exc
 
         transaction.commit()
 
@@ -839,7 +883,7 @@ class FolderResource(DAVCollection):
             FileSizeOverWorkspaceEmptySpace,
             FileSizeOverOwnerEmptySpace,
         ) as exc:
-            raise DAVError(HTTP_REQUEST_ENTITY_TOO_LARGE, contextinfo=str(exc))
+            raise DAVError(HTTP_REQUEST_ENTITY_TOO_LARGE, context_info=str(exc))
         new_filename = webdav_convert_file_name_to_bdd(basename(destpath))
         regex_file_extension = re.compile(
             "(?P<label>.*){}".format(re.escape(self.content.file_extension))
@@ -875,7 +919,7 @@ class FolderResource(DAVCollection):
         except TracimException as exc:
             print(exc)
             traceback.print_exc(sys.stdout)
-            raise DAVError(HTTP_FORBIDDEN, contextinfo=str(exc)) from exc
+            raise DAVError(HTTP_FORBIDDEN, context_info=str(exc)) from exc
         except Exception as e:
             print(e)
             traceback.print_exc(sys.stdout)
@@ -893,7 +937,7 @@ class FolderResource(DAVCollection):
         # try:
         #    can_move_content.check(self.tracim_context)
         # except TracimException as exc:
-        #    raise DAVError(HTTP_FORBIDDEN, contextinfo=str(exc))
+        #    raise DAVError(HTTP_FORBIDDEN, context_info=str(exc))
 
         content_in_context = self.content_api.get_content_in_context(self.content)
         try:
@@ -903,7 +947,7 @@ class FolderResource(DAVCollection):
             FileSizeOverWorkspaceEmptySpace,
             FileSizeOverOwnerEmptySpace,
         ) as exc:
-            raise DAVError(HTTP_REQUEST_ENTITY_TOO_LARGE, contextinfo=str(exc))
+            raise DAVError(HTTP_REQUEST_ENTITY_TOO_LARGE, context_info=str(exc))
         new_filename = webdav_convert_file_name_to_bdd(basename(destpath))
         regex_file_extension = re.compile(
             "(?P<label>.*){}".format(re.escape(self.content.file_extension))
@@ -933,7 +977,7 @@ class FolderResource(DAVCollection):
                 allow_overwrite=True,
             )
         except TracimException as exc:
-            raise DAVError(HTTP_FORBIDDEN, contextinfo=str(exc)) from exc
+            raise DAVError(HTTP_FORBIDDEN, context_info=str(exc)) from exc
         transaction.commit()
 
 
@@ -1014,7 +1058,7 @@ class FileResource(DAVNonCollection):
             FileSizeOverWorkspaceEmptySpace,
             FileSizeOverOwnerEmptySpace,
         ) as exc:
-            raise DAVError(HTTP_REQUEST_ENTITY_TOO_LARGE, contextinfo=str(exc))
+            raise DAVError(HTTP_REQUEST_ENTITY_TOO_LARGE, context_info=str(exc))
         return FakeFileStream(
             content=self.content,
             content_api=self.content_api,
@@ -1039,7 +1083,7 @@ class FileResource(DAVNonCollection):
         try:
             checker.check(self.tracim_context)
         except TracimException as exc:
-            raise DAVError(HTTP_FORBIDDEN, contextinfo=str(exc))
+            raise DAVError(HTTP_FORBIDDEN, context_info=str(exc))
 
         invalid_path = False
         invalid_path = dirname(destpath) == self.environ["wsgidav.auth.realm"]
@@ -1078,8 +1122,9 @@ class FileResource(DAVNonCollection):
         try:
             checker.check(self.tracim_context)
         except TracimException as exc:
-            raise DAVError(HTTP_FORBIDDEN, contextinfo=str(exc))
+            raise DAVError(HTTP_FORBIDDEN, context_info=str(exc))
 
+        _delete_replaced_destination(self, destpath)
         try:
             with new_revision(content=self.content, tm=transaction.manager, session=self.session):
                 # INFO - G.M - 2018-03-09 - First, renaming file if needed
@@ -1111,7 +1156,7 @@ class FileResource(DAVNonCollection):
                         new_workspace=destination_workspace,
                     )
         except TracimException as exc:
-            raise DAVError(HTTP_FORBIDDEN, contextinfo=str(exc)) from exc
+            raise DAVError(HTTP_FORBIDDEN, context_info=str(exc)) from exc
 
         transaction.commit()
 
@@ -1131,7 +1176,7 @@ class FileResource(DAVNonCollection):
         try:
             can_move_content.check(self.tracim_context)
         except TracimException as exc:
-            raise DAVError(HTTP_FORBIDDEN, contextinfo=str(exc))
+            raise DAVError(HTTP_FORBIDDEN, context_info=str(exc))
 
         content_in_context = self.content_api.get_content_in_context(self.content)
         try:
@@ -1141,7 +1186,7 @@ class FileResource(DAVNonCollection):
             FileSizeOverWorkspaceEmptySpace,
             FileSizeOverOwnerEmptySpace,
         ) as exc:
-            raise DAVError(HTTP_REQUEST_ENTITY_TOO_LARGE, contextinfo=str(exc))
+            raise DAVError(HTTP_REQUEST_ENTITY_TOO_LARGE, context_info=str(exc))
         new_filename = webdav_convert_file_name_to_bdd(basename(destpath))
         regex_file_extension = re.compile(
             "(?P<label>.*){}".format(re.escape(self.content.file_extension))
@@ -1170,20 +1215,29 @@ class FileResource(DAVNonCollection):
                 allow_overwrite=True,
             )
         except TracimException as exc:
-            raise DAVError(HTTP_FORBIDDEN, contextinfo=str(exc)) from exc
+            raise DAVError(HTTP_FORBIDDEN, context_info=str(exc)) from exc
         transaction.commit()
 
     def support_recursive_move(self, dest_path):
         return True
 
-    @webdav_check_right(is_content_manager)
     def delete(self):
+        if self.environ.get("REQUEST_METHOD") == "MOVE":
+            # NOTE - WebDAV MOVE with Overwrite: T removes the destination first.
+            # Defer the removal to move_file() so that it happens after the move
+            # permission check (and allows a contributor to overwrite a file
+            # through a same-folder rename).
+            return
+        try:
+            is_content_manager.check(tracim_context=self.tracim_context)
+        except TracimException as exc:
+            raise DAVError(HTTP_FORBIDDEN, context_info=str(exc)) from exc
         try:
             with new_revision(session=self.session, tm=transaction.manager, content=self.content):
                 self.content_api.delete(self.content)
                 self.content_api.save(self.content)
         except TracimException as exc:
-            raise DAVError(HTTP_FORBIDDEN, contextinfo=str(exc)) from exc
+            raise DAVError(HTTP_FORBIDDEN, context_info=str(exc)) from exc
         transaction.commit()
 
 
